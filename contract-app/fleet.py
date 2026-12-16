@@ -54,6 +54,21 @@ def _vehicles():
         return _cache["vehicles"]
 
 
+def _names(make, model):
+    """Make/Model as stored, plus a shorter form that fits the contract's narrow Make/Model column
+    (the whole name goes in the wide Full description column)."""
+    import generator as G
+    full = " ".join(x for x in (make, model) if x)
+    avail = G.VEH_COL_PT[0]
+    short, words = "", full.split()
+    for w in words:
+        trial = (short + " " + w).strip()
+        if short and G._arial_width(trial, 5.0) > avail:
+            break
+        short = trial
+    return {"make": make, "model": model, "full": full, "short": short}
+
+
 def lookup(reg):
     """The fleet vehicle whose registration (or one of its plates) matches, or None."""
     want = norm(reg)
@@ -61,8 +76,8 @@ def lookup(reg):
         return None
     for v in _vehicles():
         if want in _plates(v.get("registration")):
-            return {"registration": v.get("registration") or "", "make": (v.get("make") or "").strip(),
-                    "model": (v.get("model") or "").strip()}
+            return {"registration": v.get("registration") or "",
+                    **_names((v.get("make") or "").strip(), (v.get("model") or "").strip())}
     return None
 
 
@@ -84,5 +99,5 @@ def search(q, limit=8):
         if best:
             hits.append((best[0], best[1], reg, v))
     hits.sort(key=lambda h: (h[0], h[1]))
-    return [{"plate": p, "registration": reg, "make": (v.get("make") or "").strip(),
-             "model": (v.get("model") or "").strip()} for _, p, reg, v in hits[:limit]]
+    return [{"plate": p, "registration": reg, **_names((v.get("make") or "").strip(), (v.get("model") or "").strip())}
+            for _, p, reg, v in hits[:limit]]

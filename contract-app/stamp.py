@@ -214,11 +214,16 @@ def _check_fits(L, key, f, v, width, x, x0):
         lim = _limit(f.get("box"), x)
         too_long = lim is not None and x0 + width > lim + 0.01
     if too_long:
-        raise StampError(f"\"{_label(key)}\" is too long for its box on the contract")
+        hint = " (put the full name in Full description)" if re.fullmatch(r"[va]\d+_1", key) else ""
+        raise StampError(f"\"{_label(key)}\" is too long for its box on the contract{hint}")
 
 
 def _label(key):
     import fields as FD
+    m = re.fullmatch(r"([va])(\d+)_(\d)", key)
+    if m:   # a cell of the vehicle / ancillary table
+        what = "Vehicle" if m.group(1) == "v" else "Ancillary row"
+        return f"{what} {m.group(2)} - {FD.VEHICLE_COLS[int(m.group(3)) - 1]}"
     labels = {f["key"]: f["label"] for f in FD.ALL_FIELDS}
     base = re.sub(r"__\d+$", "", key)
     for k in (key, base, re.sub(r"_(day|month|year|count|each|freq|amount)$", "", base)):

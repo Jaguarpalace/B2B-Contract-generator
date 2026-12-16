@@ -313,14 +313,17 @@ if (document.body) document.body.appendChild(regDD);
 function vehLookup(tr) {
   const ins = tr.querySelectorAll("input");
   const mm = ins[META.vehicle_cols.indexOf("Make/Model")], reg = ins[META.vehicle_cols.indexOf("Registration")];
+  const desc = ins[META.vehicle_cols.indexOf("Full description")];
   if (!mm || !reg) return;
   reg.placeholder = "Type a reg";
   reg.classList.add("plate");
   reg.autocomplete = "off";
   let items = [], on = -1, timer = null, seq = 0;
+  // short name in the narrow Make/Model column, the whole Yardao name in Full description
   const fillMM = v => {
-    const text = [v.make, v.model].filter(Boolean).join(" ");
-    if (text && (!mm.value.trim() || mm.dataset.auto === "1")) { mm.value = text; mm.dataset.auto = "1"; }
+    const full = v.full || [v.make, v.model].filter(Boolean).join(" "), short = v.short || full;
+    if (short && (!mm.value.trim() || mm.dataset.auto === "1")) { mm.value = short; mm.dataset.auto = "1"; }
+    if (desc && full !== short && (!desc.value.trim() || desc.dataset.auto === "1")) { desc.value = full; desc.dataset.auto = "1"; }
   };
   const pick = v => {
     reg.value = v.plate; reg.title = "Yardao: " + v.registration; reg.style.borderColor = "";
@@ -332,7 +335,7 @@ function vehLookup(tr) {
     regDD.style.left = (r.left + window.scrollX) + "px";
     regDD.style.top = (r.bottom + window.scrollY + 2) + "px";
     regDD.innerHTML = note ? `<div class="note">${esc(note)}</div>`
-      : items.map((v, i) => `<div data-i="${i}" class="${i === on ? "on" : ""}"><b>${esc(v.plate)}</b><span>${esc([v.make, v.model].filter(Boolean).join(" "))}</span></div>`).join("");
+      : items.map((v, i) => `<div data-i="${i}" class="${i === on ? "on" : ""}"><b>${esc(v.plate)}</b><span>${esc(v.full || [v.make, v.model].filter(Boolean).join(" "))}</span></div>`).join("");
     regDD.querySelectorAll("[data-i]").forEach(d => d.onmousedown = e => { e.preventDefault(); pick(items[+d.dataset.i]); });
     regDD.hidden = false;
   };
@@ -369,7 +372,8 @@ function vehLookup(tr) {
       reg.title = "Yardao: " + v.registration; reg.style.borderColor = ""; fillMM(v); setDirty(true);
     } catch (e) { reg.title = "Yardao lookup failed: " + e.message; reg.style.borderColor = "#d97706"; }
   });
-  mm.addEventListener("input", () => { mm.dataset.auto = ""; });  // typed by hand: leave it alone
+  mm.addEventListener("input", () => { mm.dataset.auto = ""; });
+  if (desc) desc.addEventListener("input", () => { desc.dataset.auto = ""; });  // typed by hand: leave it alone
 }
 function renumber(name) { [...document.querySelectorAll(`table[data-table="${name}"] tbody tr`)].forEach((tr, i) => tr.cells[0].textContent = i + 1); }
 function readVeh(name) {
