@@ -4,128 +4,175 @@
 <meta charset="utf-8">
 <title>Fairview · Contract Hire Schedules</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..700&family=Barlow+Condensed:wght@600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --navy:#0b3a5b; --navy-2:#0f4c75; --lime:#a4c639; --ink:#1b2430; --muted:#66727f;
-    --line:#dde3ea; --bg:#f3f5f8; --card:#fff; --danger:#b3261e; --ok:#2e7d32;
+    --ink:#14213d; --ink-2:#2b3a5c; --muted:#5f6b7a; --faint:#8a94a3;
+    --paper:#f3f4f1; --sheet:#ffffff; --rule:#e1e4de; --rule-2:#eceee9; --field:#c9cfd6;
+    --lime:#a4c639; --lime-deep:#7e9c1f; --lime-wash:#f2f7e3;
+    --plate:#f7c600; --danger:#b42318; --danger-wash:#fdecea; --amber:#9a5b00; --amber-wash:#fff3dc; --ok:#2f6b1f;
+    --side:288px; --sans:"Archivo",system-ui,"Segoe UI",Arial,sans-serif; --plate-font:"Barlow Condensed","Arial Narrow",sans-serif;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%}
-  body{font:14px/1.4 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg);
-       display:grid;grid-template-rows:52px 1fr;grid-template-columns:290px 1fr;grid-template-areas:"top top" "side main"}
-  header{grid-area:top;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px}
-  header .logo{font-weight:600;font-size:17px;letter-spacing:.2px}
-  header .logo b{display:inline-block;width:10px;height:22px;background:var(--lime);margin-right:9px;vertical-align:-5px}
-  header .sub{opacity:.7;font-size:13px}
-  header .status{margin-left:auto;font-size:13px;opacity:.85}
+  body{font:14px/1.45 var(--sans);font-stretch:100%;color:var(--ink);background:var(--paper);
+       display:grid;grid-template-rows:56px 1fr;grid-template-columns:var(--side) 1fr;grid-template-areas:"top top" "side main";
+       -webkit-font-smoothing:antialiased}
+  :focus-visible{outline:2px solid var(--ink-2);outline-offset:2px}
 
-  aside{grid-area:side;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
-  aside .top{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
-  aside input{width:100%}
-  #custList{overflow:auto;flex:1;padding:6px}
-  .cust{padding:9px 10px;border-radius:7px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
-  .cust:hover{background:#eef3f8}
-  .cust.active{background:var(--navy);color:#fff}
-  .cust .n{font-size:12px;opacity:.65;white-space:nowrap}
-  .cust .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
-  .ins{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;align-self:flex-start;white-space:nowrap}
-  .ins.exp{background:#fde8e7;color:var(--danger)}
-  .ins.soon{background:#fff4e0;color:#9a5b00}
-  .cust.active .ins.exp{background:#fff;color:var(--danger)}
-  .cust.active .ins.soon{background:#fff;color:#9a5b00}
-  #insSummary{margin:0 10px 6px;padding:7px 10px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer}
-  #insSummary.exp{background:#fde8e7;color:var(--danger)}
-  #insSummary.soon{background:#fff4e0;color:#9a5b00}
-  #insWarn{margin-left:10px;font-size:13px}
-  .empty{color:var(--muted);padding:14px;font-size:13px}
+  /* header */
+  header{grid-area:top;background:var(--ink);color:#fff;display:flex;align-items:center;gap:16px;padding:0 20px}
+  header .logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px;font-stretch:112%;letter-spacing:-.2px}
+  header .logo b{width:6px;height:24px;background:var(--lime);border-radius:1px}
+  header .sub{color:#b9c2d3;font-size:13px;padding-left:16px;border-left:1px solid #34446a}
+  header .status{margin-left:auto;font-size:12.5px;color:#c9d1df}
 
-  main{grid-area:main;overflow:auto;min-height:0;padding:18px 22px 90px}
-  .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
-  .head h1{font-size:20px;margin:0;font-weight:600}
-  .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:#e8edf2;color:var(--muted)}
-  .pill.dirty{background:#fff4d6;color:#7a5b00}
+  /* customer list */
+  aside{grid-area:side;background:var(--paper);border-right:1px solid var(--rule);display:flex;flex-direction:column;min-height:0}
+  aside .top{padding:16px 14px 12px;display:grid;gap:10px}
+  aside input{width:100%;background:#fff}
+  #custList{overflow:auto;flex:1;padding:2px 8px 16px}
+  .cust{padding:9px 10px 9px 12px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:8px;
+        border-left:3px solid transparent;margin-bottom:1px}
+  .cust:hover{background:#e8eae5}
+  .cust.active{background:#fff;border-left-color:var(--lime);box-shadow:0 1px 2px rgba(20,33,61,.08)}
+  .cust .nm{display:flex;flex-direction:column;gap:3px;min-width:0;font-weight:500}
+  .cust .nm > span:first-child{overflow-wrap:anywhere;line-height:1.3}
+  .cust .n{font-size:12px;color:var(--faint);white-space:nowrap;padding-top:1px}
+  .ins{font-size:11.5px;font-weight:600;border-radius:3px;padding:1px 7px;align-self:flex-start;white-space:nowrap}
+  .ins.exp{background:var(--danger-wash);color:var(--danger)}
+  .ins.soon{background:var(--amber-wash);color:var(--amber)}
+  #insSummary{margin:0 14px 8px;padding:8px 11px;border-radius:6px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid}
+  #insSummary.exp{background:var(--danger-wash);color:var(--danger);border-color:#f5c6c2}
+  #insSummary.soon{background:var(--amber-wash);color:var(--amber);border-color:#f3d9a4}
+  #insWarn{font-size:12.5px;padding:3px 9px}
+  .empty{color:var(--muted);padding:16px 14px;font-size:13px}
 
-  .history{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
-  .history h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
-  .hrow{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f0f2f5}
+  /* main */
+  main{grid-area:main;overflow:auto;min-height:0;padding:26px 36px 110px}
+  .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 auto 16px;max-width:1120px}
+  .head h1{font-size:26px;margin:0;font-weight:700;font-stretch:108%;letter-spacing:-.4px;line-height:1.15}
+  .pill{font-size:12px;padding:2px 9px;border-radius:99px;background:#e6e9e3;color:var(--muted)}
+  .pill.dirty{background:var(--amber-wash);color:var(--amber)}
+  .tabs,#formView,#financeView{max-width:1120px;margin-left:auto;margin-right:auto}
+  .tabs{display:flex;gap:22px;margin-bottom:18px;border-bottom:1px solid var(--rule)}
+  .tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:8px 0;margin-bottom:-1px;
+               color:var(--muted);font-weight:600;font-size:14px}
+  .tabs button:hover{background:none;color:var(--ink)}
+  .tabs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+
+  /* previous contracts */
+  .history{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;padding:12px 18px;margin-bottom:18px}
+  .history h3{margin:0 0 6px;font-size:14px;font-weight:600}
+  .hrow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--rule-2);flex-wrap:wrap}
   .hrow:first-of-type{border-top:0}
-  .hrow .s{font-weight:600;min-width:180px}
-  .hrow .d{color:var(--muted);font-size:12px;flex:1}
+  .hrow .s{font-weight:600;min-width:200px;font-variant-numeric:tabular-nums}
+  .hrow .d{color:var(--muted);font-size:12.5px;flex:1}
 
-  section.card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
-  section.card > h2{margin:0;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;
-                    border-bottom:1px solid var(--line);user-select:none}
-  section.card > h2 .tag{font-size:11px;font-weight:500;padding:1px 7px;border-radius:99px;background:#e9f2d2;color:#4b5f12}
-  section.card > h2 .tag.k{background:#e3edf6;color:var(--navy-2)}
-  section.card > h2::after{content:"▾";margin-left:auto;color:var(--muted);transition:transform .15s}
-  section.card.closed > h2{border-bottom:0}
-  section.card.closed > h2::after{transform:rotate(-90deg)}
+  /* the form: one sheet, sections with the title on the left */
+  #form{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;box-shadow:0 1px 3px rgba(20,33,61,.05)}
+  section.card{display:grid;grid-template-columns:230px 1fr;border-top:1px solid var(--rule)}
+  section.card:first-child{border-top:0}
+  section.card > h2{margin:0;padding:22px 20px 22px 24px;font-size:15px;font-weight:600;cursor:pointer;user-select:none;
+                    display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.3;position:relative;padding-right:40px}
+  section.card > h2:hover{color:var(--ink-2)}
+  section.card > h2 .tag{font-size:12px;font-weight:400;color:var(--faint)}
+  section.card > h2::after{content:"";position:absolute;right:16px;top:27px;width:7px;height:7px;border-right:1.5px solid var(--faint);
+                           border-bottom:1.5px solid var(--faint);transform:rotate(45deg);transition:transform .15s}
+  section.card.closed > h2::after{transform:rotate(-45deg)}
   section.card.closed .body{display:none}
-  .body{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px 18px}
-  .f{display:flex;flex-direction:column;gap:4px;min-width:0}
+  section.card.closed > h2{grid-column:1/-1;padding-bottom:18px;padding-top:18px}
+  .body{padding:20px 24px 22px 8px;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px 20px;align-content:start}
+  section.quick{background:var(--lime-wash)}
+  section.quick > h2 .tag::before{display:none}
+  .f{display:flex;flex-direction:column;gap:5px;min-width:0}
   .f.wide{grid-column:1/-1}
-  .f label{font-size:12.5px;color:var(--muted)}
-  .f small{font-size:11.5px;color:var(--muted)}
+  .f label{font-size:12.5px;font-weight:500;color:var(--ink-2)}
+  .f small{font-size:11.5px;color:var(--faint)}
   .f small.warn{color:var(--danger)}
-  input,textarea,select{font:inherit;color:inherit;border:1px solid #cdd5de;border-radius:7px;padding:7px 9px;background:#fff;width:100%}
-  textarea{resize:vertical;font-size:13.5px}
-  input:focus,textarea:focus,select:focus{outline:2px solid #9cc2e5;outline-offset:0;border-color:#7aa7d0}
-  input.chars{text-transform:uppercase;letter-spacing:3px;font-family:Consolas,monospace}
+  input,textarea,select{font:inherit;color:inherit;border:1px solid var(--field);border-radius:5px;padding:8px 10px;background:#fff;width:100%}
+  input::placeholder,textarea::placeholder{color:#a9b1bc}
+  textarea{resize:vertical;font-size:13.5px;line-height:1.5}
+  input:hover,textarea:hover,select:hover{border-color:#aeb6c0}
+  input:focus,textarea:focus,select:focus{outline:0;border-color:var(--ink-2);box-shadow:0 0 0 3px rgba(43,58,92,.14)}
+  input.chars{text-transform:uppercase;letter-spacing:4px;font-weight:600}
 
+  /* vehicles: registrations as number plates */
   table.veh{width:100%;border-collapse:collapse;grid-column:1/-1}
-  table.veh th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:4px}
-  table.veh td{padding:3px}
-  table.veh td.i{width:28px;color:var(--muted);font-size:12px;text-align:right}
-  table.veh input{padding:5px 7px}
-  .regdd{position:absolute;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:6px;
-         box-shadow:0 6px 18px rgba(11,58,91,.15);min-width:260px;max-height:280px;overflow:auto;font-size:13px}
-  .regdd div{padding:6px 10px;cursor:pointer;display:flex;gap:10px;align-items:baseline}
-  .regdd div b{font-family:Consolas,monospace;letter-spacing:.5px;color:var(--navy)}
-  .regdd div span{color:var(--muted)}
-  .regdd div.on,.regdd div:hover{background:#eef4fa}
-  .regdd .note{cursor:default;color:var(--muted);font-style:italic}
-  .rowbtns{grid-column:1/-1;display:flex;gap:8px}
+  table.veh th{font-size:12px;color:var(--muted);font-weight:500;text-align:left;padding:0 4px 6px}
+  table.veh td{padding:3px 4px}
+  table.veh td.i{width:26px;color:var(--faint);font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
+  table.veh input{padding:6px 8px}
+  table.veh input.plate,.regdd b{font-family:var(--plate-font);font-weight:600;font-size:17px;letter-spacing:1.5px;text-transform:uppercase;
+       background:var(--plate);color:#111;border:1px solid #c9a200;border-radius:4px;text-align:center}
+  table.veh input.plate{padding:3px 8px;min-width:120px}
+  table.veh input.plate::placeholder{color:#7a6a1d;font-family:var(--sans);font-size:12px;letter-spacing:0;font-weight:400;text-transform:none}
+  table.veh input.plate:placeholder-shown{background:#fdf3c4;border-color:#e6cf73}
+  table.veh th:nth-child(2){width:27%} table.veh th:nth-child(3){width:21%} table.veh th:nth-child(4){width:15%}
+  table.veh input.plate:focus{box-shadow:0 0 0 3px rgba(247,198,0,.35);border-color:#a88700}
+  .regdd{position:absolute;z-index:50;background:#fff;border:1px solid var(--rule);border-radius:7px;padding:4px;
+         box-shadow:0 10px 30px rgba(20,33,61,.16);min-width:300px;max-height:300px;overflow:auto;font-size:13px}
+  .regdd div{padding:6px 8px;cursor:pointer;display:flex;gap:12px;align-items:center;border-radius:5px}
+  .regdd b{display:inline-block;min-width:96px;padding:1px 8px;font-size:15px}
+  .regdd div span{color:var(--ink-2)}
+  .regdd div.on,.regdd div:hover{background:#f0f2ed}
+  .regdd .note{cursor:default;color:var(--muted)}
+  .rowbtns{grid-column:1/-1;display:flex;gap:12px;align-items:center}
 
-  button{font:inherit;border:1px solid #c7d0da;background:#fff;color:var(--ink);border-radius:7px;padding:7px 13px;cursor:pointer}
-  button:hover{background:#f2f5f8}
-  button.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
-  button.primary:hover{background:var(--navy-2)}
-  button.lime{background:var(--lime);border-color:#8fb12a;color:#1d2a00;font-weight:600}
-  button.lime:hover{background:#97b832}
-  button.link{border:0;background:none;color:var(--navy-2);padding:3px 6px}
-  button.link:hover{text-decoration:underline;background:none}
+  /* buttons */
+  button{font:inherit;font-weight:500;border:1px solid var(--field);background:#fff;color:var(--ink);border-radius:5px;padding:8px 14px;cursor:pointer}
+  button:hover{background:#f4f5f2;border-color:#aeb6c0}
+  button.primary{background:var(--ink);color:#fff;border-color:var(--ink)}
+  button.primary:hover{background:var(--ink-2);border-color:var(--ink-2)}
+  button.lime{background:var(--lime);border-color:var(--lime-deep);color:#1b2600;font-weight:700;padding:9px 22px}
+  button.lime:hover{background:#97b833}
+  button.link{border:0;background:none;color:var(--ink-2);padding:3px 6px;font-weight:500;text-decoration:underline;text-decoration-color:#c5cbd4;text-underline-offset:3px}
+  button.link:hover{background:none;text-decoration-color:currentColor}
   button.danger{color:var(--danger)}
   button:disabled{opacity:.55;cursor:default}
 
-  .bar{position:fixed;left:290px;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 22px;
-       display:flex;gap:10px;align-items:center;box-shadow:0 -4px 14px rgba(10,30,50,.06)}
-  .bar .msg{margin-left:auto;font-size:13px;color:var(--muted)}
+  /* action bar */
+  .bar{position:fixed;left:var(--side);right:0;bottom:0;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);
+       border-top:1px solid var(--rule);padding:12px 36px;display:flex;gap:10px;align-items:center}
+  .bar .msg{flex:1;font-size:13px;color:var(--muted);text-align:right;padding:0 8px}
   .bar .msg.err{color:var(--danger)} .bar .msg.ok{color:var(--ok)}
-  .tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--line)}
-  .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--muted);font-weight:600}
-  .tabs button.on{color:var(--navy);border-bottom-color:var(--lime)}
-  section.quick{border:2px solid var(--lime)}
-  section.quick > h2{background:#f6fae9}
-  .qsum{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
-  .qsum .k{background:#f3f6f9;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
-  .qsum .k b{display:block;font-size:15px;color:var(--navy)}
-  .fin{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
-  .fin .fh{padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border-bottom:1px solid var(--line)}
-  .fin .fh h3{margin:0;font-size:16px;margin-right:auto}
-  .fin .stats{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
-  .fin .stats .k{background:#f3f6f9;border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted)}
-  .fin .stats .k b{display:block;font-size:15px;color:var(--ink)}
+
+  /* quick setup summary + finance */
+  .qsum{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:0;border:1px solid #d9e3bd;border-radius:6px;background:#fff;overflow:hidden}
+  .qsum:empty{display:none}
+  .qsum .k{padding:8px 14px;font-size:12px;color:var(--muted);border-right:1px solid #e6ecd3}
+  .qsum .k b{display:block;font-size:15px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .fin{background:var(--sheet);border:1px solid var(--rule);border-radius:8px;margin-bottom:18px;overflow:hidden}
+  .fin .fh{padding:14px 20px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;border-bottom:1px solid var(--rule)}
+  .fin .fh h3{margin:0;font-size:17px;font-weight:700;margin-right:auto;font-variant-numeric:tabular-nums}
+  .fin .stats{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--rule)}
+  .fin .stats .k{padding:10px 20px;font-size:12px;color:var(--muted);border-right:1px solid var(--rule-2)}
+  .fin .stats .k b{display:block;font-size:16px;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
   .fin .scroll{max-height:460px;overflow:auto}
   table.sched{width:100%;border-collapse:collapse;font-size:13px}
-  table.sched th{position:sticky;top:0;background:#f7f9fb;text-align:right;padding:7px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
-  table.sched td{padding:5px 12px;text-align:right;border-bottom:1px solid #f0f2f5;font-variant-numeric:tabular-nums}
+  table.sched th{position:sticky;top:0;background:#f7f8f5;text-align:right;padding:8px 14px;font-size:12px;font-weight:500;color:var(--muted);border-bottom:1px solid var(--rule)}
+  table.sched td{padding:6px 14px;text-align:right;border-bottom:1px solid var(--rule-2);font-variant-numeric:tabular-nums}
   table.sched th:nth-child(-n+3), table.sched td:nth-child(-n+3){text-align:left}
-  table.sched tr.past td{color:#8b95a0}
-  table.sched tr.now td{background:#f1f7dd;font-weight:600;color:var(--ink)}
-  table.sched tr.tot td{font-weight:700;border-top:2px solid var(--line);background:#fafbfc}
+  table.sched tr.past td{color:var(--faint)}
+  table.sched tr.now td{background:var(--lime-wash);font-weight:600;color:var(--ink)}
+  table.sched tr.now td:first-child{box-shadow:inset 3px 0 0 var(--lime)}
+  table.sched tr.tot td{font-weight:700;border-top:1px solid var(--ink);background:#fafbf8}
+
+  @media (max-width:900px){
+    body{grid-template-columns:1fr;grid-template-rows:56px auto 1fr;grid-template-areas:"top" "side" "main"}
+    aside{max-height:38vh;border-right:0;border-bottom:1px solid var(--rule)}
+    header .sub{display:none}
+    main{padding:18px 14px 120px}
+    section.card{grid-template-columns:1fr}
+    section.card > h2{padding:16px 16px 4px}
+    .body{padding:10px 16px 18px}
+    .bar{left:0;padding:10px 14px;flex-wrap:wrap}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:0s!important}}
   @media print{aside,header,.bar,.tabs,.head button,.fin .fh button{display:none!important}
     body{display:block;background:#fff} main{padding:0;overflow:visible} .fin .scroll{max-height:none}}
-  .spin{display:inline-block;width:14px;height:14px;border:2px solid #cfd8e2;border-top-color:var(--navy);border-radius:50%;
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #d5dae1;border-top-color:var(--ink);border-radius:50%;
         animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
   @keyframes sp{to{transform:rotate(360deg)}}
 </style>
@@ -133,13 +180,13 @@
 <body>
 <header>
   <div class="logo"><b></b>Fairview</div>
-  <div class="sub">Flexi-rental / Contract Hire Schedule generator</div>
+  <div class="sub">Contract hire schedules</div>
   <div class="status" id="status"></div>
 </header>
 
 <aside>
   <div class="top">
-    <button class="primary" id="newCust">+ New customer</button>
+    <button class="primary" id="newCust">New customer</button>
     <input id="search" placeholder="Search customers…">
   </div>
   <div id="insSummary" hidden title="Show only these customers"></div>
@@ -167,9 +214,9 @@
 
 <div class="bar">
   <button id="saveCust">Save customer</button>
-  <button id="newContract" title="Keep the customer details, reset the contract fields">New contract for this customer</button>
-  <button class="lime" id="generate">Generate PDF</button>
+  <button id="newContract" title="Keep the customer details, clear the contract fields">New contract</button>
   <div class="msg" id="msg"></div>
+  <button class="lime" id="generate">Generate PDF</button>
 </div>
 
 <script>
@@ -245,7 +292,8 @@ function vehLookup(tr) {
   const ins = tr.querySelectorAll("input");
   const mm = ins[META.vehicle_cols.indexOf("Make/Model")], reg = ins[META.vehicle_cols.indexOf("Registration")];
   if (!mm || !reg) return;
-  reg.placeholder = "type reg, e.g. BK24";
+  reg.placeholder = "Type a reg";
+  reg.classList.add("plate");
   reg.autocomplete = "off";
   let items = [], on = -1, timer = null, seq = 0;
   const fillMM = v => {
@@ -312,7 +360,7 @@ function setVeh(name, rows) {
   (rows && rows.length ? rows : [[]]).forEach(r => addVehRow(name, r));
 }
 
-const QUICK = `<section class="card quick"><h2>Quick setup – type these, the rest fills itself <span class="tag k">per contract</span></h2><div class="body">
+const QUICK = `<section class="card quick"><h2>Quick setup <span class="tag k">Fill these in and the rest of the contract works itself out</span></h2><div class="body">
   <div class="f"><label for="q_qty">Number of vehicles</label><input id="q_qty" type="number" min="1" step="1" placeholder="5"></div>
   <div class="f"><label for="q_type">Vehicle type</label><input id="q_type" placeholder="SWB"></div>
   <div class="f"><label for="q_price">Price per vehicle per week (£, excl. VAT)</label><input id="q_price" type="number" min="0" step="0.01" placeholder="143.35"></div>
@@ -328,11 +376,11 @@ function buildForm() {
   let html = QUICK;
   META.groups.forEach((g, gi) => {
     const scope = g.fields[0].scope;
-    const tag = scope === "customer" ? `<span class="tag">saved with customer</span>` : `<span class="tag k">per contract</span>`;
+    const tag = scope === "customer" ? `<span class="tag cust">Saved with the customer</span>` : `<span class="tag k">This contract only</span>`;
     html += `<section class="card${gi > 5 && g.title.startsWith("Signatures") ? " closed" : ""}"><h2>${esc(g.title)} ${tag}</h2><div class="body">${g.fields.map(fieldHTML).join("")}</div></section>`;
     if (g.title === "Telematic & ancillary charges") {
-      html += `<section class="card"><h2>Schedule of vehicles <span class="tag k">per contract</span></h2><div class="body">${vehTable("vehicles", "vehicle")}</div></section>`;
-      html += `<section class="card closed"><h2>Ancillary equipment <span class="tag k">per contract</span></h2><div class="body">${vehTable("ancillary", "equipment")}</div></section>`;
+      html += `<section class="card"><h2>Schedule of vehicles <span class="tag k">Type a reg to look it up</span></h2><div class="body">${vehTable("vehicles", "vehicle")}</div></section>`;
+      html += `<section class="card closed"><h2>Ancillary equipment <span class="tag k">This contract only</span></h2><div class="body">${vehTable("ancillary", "equipment")}</div></section>`;
     }
   });
   $("#form").innerHTML = html;
@@ -465,13 +513,13 @@ function renderCustomers() {
   sum.hidden = !flagged.length;
   if (flagged.length) {
     sum.className = nExp ? "exp" : "soon";
-    sum.textContent = (insFilter ? "✕ Showing only: " : "⚠ ") + [nExp && `${nExp} expired insurance`, nSoon && `${nSoon} expiring within ${INS_SOON_DAYS} days`].filter(Boolean).join(", ");
+    sum.textContent = (insFilter ? "✕ Showing only: " : "⚠ ") + [nExp && `${nExp} with expired insurance`, nSoon && `${nSoon} expiring within ${INS_SOON_DAYS} days`].filter(Boolean).join(", ");
     sum.onclick = () => { insFilter = !insFilter; renderCustomers(); };
   } else insFilter = false;
   const list = customers.filter(c => c.name.toLowerCase().includes(q) && (!insFilter || insState(c.ins_expiry)));
   $("#custList").innerHTML = list.length ? list.map(c => {
     const st = insState(c.ins_expiry);
-    return `<div class="cust${c.id === current.id ? " active" : ""}" data-id="${c.id}"><span class="nm"><span>${esc(c.name)}</span>${st ? `<span class="ins ${st.cls}">${esc(st.short)}</span>` : ""}</span><span class="n">${c.n} contract${c.n === 1 ? "" : "s"}</span></div>`;
+    return `<div class="cust${c.id === current.id ? " active" : ""}" data-id="${c.id}"><span class="nm"><span>${esc(c.name)}</span>${st ? `<span class="ins ${st.cls}">${esc(st.short)}</span>` : ""}</span>${c.n ? `<span class="n">${c.n} contract${c.n === 1 ? "" : "s"}</span>` : ""}</div>`;
   }).join("")
     : `<div class="empty">${customers.length ? "No match." : "No customers yet. Fill in the form and press <b>Save customer</b> or <b>Generate PDF</b>."}</div>`;
   document.querySelectorAll(".cust").forEach(el => el.onclick = () => openCustomer(+el.dataset.id));
