@@ -18,9 +18,10 @@ import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 import fields as FD
+import fleet
 import generator
 import stamp
 import store
@@ -123,6 +124,14 @@ class Handler(BaseHTTPRequestHandler):
 
         if method == "GET" and path == "/api/status":
             return self.send(200, {"storage": STORE.kind, "label": STORE.label, "cloud": CLOUD})
+
+        if method == "GET" and path == "/api/vehicle":
+            reg = (parse_qs(urlparse(self.path).query).get("reg") or [""])[0]
+            try:
+                v = fleet.lookup(reg)
+            except fleet.FleetError as e:
+                return self.send(502, {"error": str(e)})
+            return self.send(200, {"found": bool(v), **(v or {})})
 
         if method == "GET" and path == "/api/customers":
             return self.send(200, STORE.list_customers())

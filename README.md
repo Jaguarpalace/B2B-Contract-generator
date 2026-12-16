@@ -76,3 +76,10 @@ updated `contract-app/stamp/` folder:
     cd contract-app
     python tools/build_stamp.py
     python tools/compare.py some_contract.json out_folder   # pixel + letter check against Word
+
+
+## Vehicle lookup (Yardao)
+
+Typing a registration in the vehicle table fills Make/Model from the Yardao fleet (either plate of a
+private-plate vehicle works). Needs `YARDAO_API_KEY` in `.env` on the PC, and the same key in
+Vercel's Environment Variables for the website.

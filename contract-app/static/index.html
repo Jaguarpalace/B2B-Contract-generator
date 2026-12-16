@@ -214,7 +214,27 @@ function addVehRow(name, vals = []) {
   tr.innerHTML = `<td class="i"></td>` + META.vehicle_cols.map((c, i) => `<td><input value="${esc(vals[i] || "")}"></td>`).join("") +
                  `<td><button type="button" class="link danger" title="Remove row">✕</button></td>`;
   tr.querySelector("button").onclick = () => { tr.remove(); renumber(name); setDirty(true); };
+  if (name === "vehicles") vehLookup(tr);
   tb.appendChild(tr); renumber(name);
+}
+/* typing a registration fills Make/Model from the Yardao fleet */
+function vehLookup(tr) {
+  const ins = tr.querySelectorAll("input");
+  const mm = ins[META.vehicle_cols.indexOf("Make/Model")], reg = ins[META.vehicle_cols.indexOf("Registration")];
+  if (!mm || !reg) return;
+  reg.placeholder = "type reg, e.g. BK24LNT";
+  reg.addEventListener("change", async () => {
+    const r = reg.value.trim();
+    if (!r) return;
+    try {
+      const v = await api("/api/vehicle?reg=" + encodeURIComponent(r));
+      if (!v.found) { reg.title = "Not found in the Yardao fleet"; reg.style.borderColor = "#d97706"; return; }
+      reg.title = "Yardao: " + v.registration; reg.style.borderColor = "";
+      const text = [v.make, v.model].filter(Boolean).join(" ");
+      if (text && (!mm.value.trim() || mm.dataset.auto === "1")) { mm.value = text; mm.dataset.auto = "1"; setDirty(true); }
+    } catch (e) { reg.title = "Yardao lookup failed: " + e.message; reg.style.borderColor = "#d97706"; }
+  });
+  mm.addEventListener("input", () => { mm.dataset.auto = ""; });  // typed by hand: leave it alone
 }
 function renumber(name) { [...document.querySelectorAll(`table[data-table="${name}"] tbody tr`)].forEach((tr, i) => tr.cells[0].textContent = i + 1); }
 function readVeh(name) {
