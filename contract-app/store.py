@@ -97,6 +97,7 @@ class LocalStore:
     def list_customers(self):
         with self._con() as con:
             rows = con.execute("""SELECT c.id, c.name, c.updated,
+                COALESCE(json_extract(c.data, '$.ins_expiry'), '') AS ins_expiry,
                 (SELECT COUNT(*) FROM contracts k WHERE k.customer_id=c.id) AS n
                 FROM customers c ORDER BY c.name COLLATE NOCASE""").fetchall()
         return [dict(r) for r in rows]
@@ -201,8 +202,10 @@ class SupabaseStore:
 
     # -- customers ----------------------------------------------------------------------------
     def list_customers(self):
-        rows = self.rest("GET", "customers", "select=id,name,updated_at,contracts(count)&order=name.asc")
+        rows = self.rest("GET", "customers",
+                         "select=id,name,updated_at,ins_expiry:data->>ins_expiry,contracts(count)&order=name.asc")
         out = [{"id": r["id"], "name": r["name"], "updated": _fmt_ts(r["updated_at"]),
+                "ins_expiry": r.get("ins_expiry") or "",
                 "n": (r.get("contracts") or [{"count": 0}])[0]["count"]} for r in rows]
         return sorted(out, key=lambda r: r["name"].lower())
 

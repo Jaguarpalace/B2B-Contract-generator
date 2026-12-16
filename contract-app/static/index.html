@@ -27,6 +27,16 @@
   .cust:hover{background:#eef3f8}
   .cust.active{background:var(--navy);color:#fff}
   .cust .n{font-size:12px;opacity:.65;white-space:nowrap}
+  .cust .nm{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .ins{font-size:11px;font-weight:600;border-radius:4px;padding:1px 6px;align-self:flex-start;white-space:nowrap}
+  .ins.exp{background:#fde8e7;color:var(--danger)}
+  .ins.soon{background:#fff4e0;color:#9a5b00}
+  .cust.active .ins.exp{background:#fff;color:var(--danger)}
+  .cust.active .ins.soon{background:#fff;color:#9a5b00}
+  #insSummary{margin:0 10px 6px;padding:7px 10px;border-radius:7px;font-size:12.5px;font-weight:600;cursor:pointer}
+  #insSummary.exp{background:#fde8e7;color:var(--danger)}
+  #insSummary.soon{background:#fff4e0;color:#9a5b00}
+  #insWarn{margin-left:10px;font-size:13px}
   .empty{color:var(--muted);padding:14px;font-size:13px}
 
   main{grid-area:main;overflow:auto;min-height:0;padding:18px 22px 90px}
@@ -132,6 +142,7 @@
     <button class="primary" id="newCust">+ New customer</button>
     <input id="search" placeholder="Search customers…">
   </div>
+  <div id="insSummary" hidden title="Show only these customers"></div>
   <div id="custList"></div>
 </aside>
 
@@ -139,6 +150,7 @@
   <div class="head">
     <h1 id="title">New customer</h1>
     <span class="pill" id="dirty">saved</span>
+    <span class="ins" id="insWarn" hidden></span>
     <span style="flex:1"></span>
     <button class="link danger" id="delCust" hidden>Delete customer</button>
   </div>
@@ -180,7 +192,7 @@ async function api(path, opts = {}) {
   return j;
 }
 function msg(text, cls = "") { const m = $("#msg"); m.className = "msg " + cls; m.innerHTML = text; }
-function setDirty(v) { dirty = v; const d = $("#dirty"); d.textContent = v ? "unsaved changes" : "saved"; d.className = "pill" + (v ? " dirty" : ""); }
+function setDirty(v) { if (typeof updateInsWarn === "function" && document.getElementById("f_ins_expiry")) updateInsWarn(); dirty = v; const d = $("#dirty"); d.textContent = v ? "unsaved changes" : "saved"; d.className = "pill" + (v ? " dirty" : ""); }
 
 /* ---------- form ---------- */
 function slots(f) { return (f.target && Array.isArray(f.target[1])) ? f.target[1].length : 0; }
@@ -415,11 +427,52 @@ async function loadCustomers() {
   customers = await api("/api/customers");
   renderCustomers();
 }
+/* insurance: cover runs to 23:59 on the expiry date; warn from 30 days before */
+const INS_SOON_DAYS = 30;
+function parseDMY(t) {
+  t = (t || "").trim();
+  let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  m = t.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/);
+  if (!m) return null;
+  const y = +m[3] < 100 ? 2000 + +m[3] : +m[3];
+  const d = new Date(y, +m[2] - 1, +m[1]);
+  return d.getMonth() === +m[2] - 1 ? d : null;
+}
+function insState(expiry) {
+  const d = parseDMY(expiry);
+  if (!d) return null;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const days = Math.round((d - today) / 86400000);
+  const when = d.toLocaleDateString("en-GB");
+  if (days < 0) return {cls: "exp", short: "Insurance expired", text: `⚠ Insurance expired on ${when}`};
+  if (days <= INS_SOON_DAYS) return {cls: "soon", short: days === 0 ? "Insurance ends today" : `Insurance ends in ${days} day${days === 1 ? "" : "s"}`,
+                                     text: `⚠ Insurance ${days === 0 ? "ends today" : "expires on " + when + " (" + days + " day" + (days === 1 ? "" : "s") + ")"}`};
+  return null;
+}
+let insFilter = false;
+function updateInsWarn() {
+  const el = $("#insWarn"), f = document.getElementById("f_ins_expiry");
+  const st = insState(f ? f.value : "");
+  el.hidden = !st;
+  if (st) { el.className = "ins " + st.cls; el.textContent = st.text; }
+}
 function renderCustomers() {
   const q = $("#search").value.toLowerCase();
-  const list = customers.filter(c => c.name.toLowerCase().includes(q));
-  $("#custList").innerHTML = list.length ? list.map(c =>
-    `<div class="cust${c.id === current.id ? " active" : ""}" data-id="${c.id}"><span>${esc(c.name)}</span><span class="n">${c.n} contract${c.n === 1 ? "" : "s"}</span></div>`).join("")
+  const flagged = customers.filter(c => insState(c.ins_expiry));
+  const nExp = flagged.filter(c => insState(c.ins_expiry).cls === "exp").length, nSoon = flagged.length - nExp;
+  const sum = $("#insSummary");
+  sum.hidden = !flagged.length;
+  if (flagged.length) {
+    sum.className = nExp ? "exp" : "soon";
+    sum.textContent = (insFilter ? "✕ Showing only: " : "⚠ ") + [nExp && `${nExp} expired insurance`, nSoon && `${nSoon} expiring within ${INS_SOON_DAYS} days`].filter(Boolean).join(", ");
+    sum.onclick = () => { insFilter = !insFilter; renderCustomers(); };
+  } else insFilter = false;
+  const list = customers.filter(c => c.name.toLowerCase().includes(q) && (!insFilter || insState(c.ins_expiry)));
+  $("#custList").innerHTML = list.length ? list.map(c => {
+    const st = insState(c.ins_expiry);
+    return `<div class="cust${c.id === current.id ? " active" : ""}" data-id="${c.id}"><span class="nm"><span>${esc(c.name)}</span>${st ? `<span class="ins ${st.cls}">${esc(st.short)}</span>` : ""}</span><span class="n">${c.n} contract${c.n === 1 ? "" : "s"}</span></div>`;
+  }).join("")
     : `<div class="empty">${customers.length ? "No match." : "No customers yet. Fill in the form and press <b>Save customer</b> or <b>Generate PDF</b>."}</div>`;
   document.querySelectorAll(".cust").forEach(el => el.onclick = () => openCustomer(+el.dataset.id));
 }
@@ -441,6 +494,7 @@ async function openCustomer(id, keepContract = false) {
   if (tab === "finance") renderFinance();
 }
 function renderHeader() {
+  updateInsWarn();
   $("#title").textContent = current.id ? (customers.find(c => c.id === current.id)?.name || document.getElementById("f_hirer_name").value || "Customer") : "New customer";
   $("#delCust").hidden = !current.id;
   const h = current.contracts || [];
@@ -556,6 +610,8 @@ $("#delCust").onclick = async () => {
 $("#generate").onclick = async () => {
   const d = readForm();
   if (!d.hirer_name) { msg("Enter the Hirer (company name) first.", "err"); return; }
+  const ins = insState(d.ins_expiry);
+  if (ins && ins.cls === "exp" && !confirm(ins.text.replace("⚠ ", "") + ".\n\nMake the contract anyway?")) return;
   const btn = $("#generate"); btn.disabled = true;
   msg(`<span class="spin"></span>Building the PDF… (a few seconds)`);
   try {
@@ -567,6 +623,7 @@ $("#generate").onclick = async () => {
   } catch (e) { msg("Could not create the PDF: " + esc(e.message), "err"); }
   finally { btn.disabled = false; }
 };
+document.addEventListener("input", e => { if (e.target && e.target.id === "f_ins_expiry") updateInsWarn(); });
 window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
 
 /* ---------- start ---------- */
