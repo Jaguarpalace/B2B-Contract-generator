@@ -4,6 +4,7 @@ import os
 import re
 import threading
 import time
+import urllib.error
 import urllib.request
 
 import store
@@ -19,7 +20,10 @@ class FleetError(RuntimeError):
 
 
 def _key():
-    return os.environ.get("YARDAO_API_KEY") or store.read_env().get("YARDAO_API_KEY")
+    key = (os.environ.get("YARDAO_API_KEY") or store.read_env().get("YARDAO_API_KEY") or "").strip()
+    if any(c.isspace() for c in key):
+        raise FleetError("the Yardao key (YARDAO_API_KEY) has spaces or several lines in it - paste it once, on its own")
+    return key
 
 
 def norm(reg):
@@ -42,8 +46,10 @@ def _vehicles():
         try:
             with urllib.request.urlopen(urllib.request.Request(URL, headers={"x-api-key": key}), timeout=20) as r:
                 data = json.loads(r.read())
-        except Exception as e:
-            raise FleetError(f"couldn't reach Yardao ({e})") from None
+        except urllib.error.HTTPError as e:
+            raise FleetError(f"Yardao refused the request (HTTP {e.code}) - check YARDAO_API_KEY") from None
+        except Exception as e:  # never echo the exception: it can contain the request headers (the key)
+            raise FleetError(f"couldn't reach Yardao ({type(e).__name__})") from None
         _cache.update(at=time.time(), vehicles=data.get("vehicles") or [])
         return _cache["vehicles"]
 
