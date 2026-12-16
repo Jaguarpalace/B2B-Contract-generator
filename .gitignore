@@ -1,0 +1,12 @@
+# Customer data - never commit
+contract-app/data/
+Generated Contracts/
+*.pdf
+Fairview Contract Hire Schedule *.docx
+contract-app/test_sample.json
+
+# Local / tooling
+__pycache__/
+*.pyc
+.claude/
+~$*

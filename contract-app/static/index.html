@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fairview · Contract Hire Schedules</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --navy:#0b3a5b; --navy-2:#0f4c75; --lime:#a4c639; --ink:#1b2430; --muted:#66727f;
+    --line:#dde3ea; --bg:#f3f5f8; --card:#fff; --danger:#b3261e; --ok:#2e7d32;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{font:14px/1.4 "Segoe UI",system-ui,-apple-system,Arial,sans-serif;color:var(--ink);background:var(--bg);
+       display:grid;grid-template-rows:52px 1fr;grid-template-columns:290px 1fr;grid-template-areas:"top top" "side main"}
+  header{grid-area:top;background:var(--navy);color:#fff;display:flex;align-items:center;gap:14px;padding:0 18px}
+  header .logo{font-weight:600;font-size:17px;letter-spacing:.2px}
+  header .logo b{display:inline-block;width:10px;height:22px;background:var(--lime);margin-right:9px;vertical-align:-5px}
+  header .sub{opacity:.7;font-size:13px}
+  header .status{margin-left:auto;font-size:13px;opacity:.85}
+
+  aside{grid-area:side;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  aside .top{padding:14px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+  aside input{width:100%}
+  #custList{overflow:auto;flex:1;padding:6px}
+  .cust{padding:9px 10px;border-radius:7px;cursor:pointer;display:flex;justify-content:space-between;gap:8px}
+  .cust:hover{background:#eef3f8}
+  .cust.active{background:var(--navy);color:#fff}
+  .cust .n{font-size:12px;opacity:.65;white-space:nowrap}
+  .empty{color:var(--muted);padding:14px;font-size:13px}
+
+  main{grid-area:main;overflow:auto;min-height:0;padding:18px 22px 90px}
+  .head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+  .head h1{font-size:20px;margin:0;font-weight:600}
+  .pill{font-size:12px;padding:2px 8px;border-radius:99px;background:#e8edf2;color:var(--muted)}
+  .pill.dirty{background:#fff4d6;color:#7a5b00}
+
+  .history{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+  .history h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.4px}
+  .hrow{display:flex;align-items:center;gap:10px;padding:5px 0;border-top:1px solid #f0f2f5}
+  .hrow:first-of-type{border-top:0}
+  .hrow .s{font-weight:600;min-width:180px}
+  .hrow .d{color:var(--muted);font-size:12px;flex:1}
+
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:14px}
+  section.card > h2{margin:0;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:8px;
+                    border-bottom:1px solid var(--line);user-select:none}
+  section.card > h2 .tag{font-size:11px;font-weight:500;padding:1px 7px;border-radius:99px;background:#e9f2d2;color:#4b5f12}
+  section.card > h2 .tag.k{background:#e3edf6;color:var(--navy-2)}
+  section.card > h2::after{content:"▾";margin-left:auto;color:var(--muted);transition:transform .15s}
+  section.card.closed > h2{border-bottom:0}
+  section.card.closed > h2::after{transform:rotate(-90deg)}
+  section.card.closed .body{display:none}
+  .body{padding:14px 16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px 18px}
+  .f{display:flex;flex-direction:column;gap:4px;min-width:0}
+  .f.wide{grid-column:1/-1}
+  .f label{font-size:12.5px;color:var(--muted)}
+  .f small{font-size:11.5px;color:var(--muted)}
+  .f small.warn{color:var(--danger)}
+  input,textarea,select{font:inherit;color:inherit;border:1px solid #cdd5de;border-radius:7px;padding:7px 9px;background:#fff;width:100%}
+  textarea{resize:vertical;font-size:13.5px}
+  input:focus,textarea:focus,select:focus{outline:2px solid #9cc2e5;outline-offset:0;border-color:#7aa7d0}
+  input.chars{text-transform:uppercase;letter-spacing:3px;font-family:Consolas,monospace}
+
+  table.veh{width:100%;border-collapse:collapse;grid-column:1/-1}
+  table.veh th{font-size:12px;color:var(--muted);font-weight:600;text-align:left;padding:4px}
+  table.veh td{padding:3px}
+  table.veh td.i{width:28px;color:var(--muted);font-size:12px;text-align:right}
+  table.veh input{padding:5px 7px}
+  .rowbtns{grid-column:1/-1;display:flex;gap:8px}
+
+  button{font:inherit;border:1px solid #c7d0da;background:#fff;color:var(--ink);border-radius:7px;padding:7px 13px;cursor:pointer}
+  button:hover{background:#f2f5f8}
+  button.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  button.primary:hover{background:var(--navy-2)}
+  button.lime{background:var(--lime);border-color:#8fb12a;color:#1d2a00;font-weight:600}
+  button.lime:hover{background:#97b832}
+  button.link{border:0;background:none;color:var(--navy-2);padding:3px 6px}
+  button.link:hover{text-decoration:underline;background:none}
+  button.danger{color:var(--danger)}
+  button:disabled{opacity:.55;cursor:default}
+
+  .bar{position:fixed;left:290px;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 22px;
+       display:flex;gap:10px;align-items:center;box-shadow:0 -4px 14px rgba(10,30,50,.06)}
+  .bar .msg{margin-left:auto;font-size:13px;color:var(--muted)}
+  .bar .msg.err{color:var(--danger)} .bar .msg.ok{color:var(--ok)}
+  .tabs{display:flex;gap:4px;margin:0 0 14px;border-bottom:1px solid var(--line)}
+  .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 14px;color:var(--muted);font-weight:600}
+  .tabs button.on{color:var(--navy);border-bottom-color:var(--lime)}
+  section.quick{border:2px solid var(--lime)}
+  section.quick > h2{background:#f6fae9}
+  .qsum{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+  .qsum .k{background:#f3f6f9;border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+  .qsum .k b{display:block;font-size:15px;color:var(--navy)}
+  .fin{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:16px;overflow:hidden}
+  .fin .fh{padding:12px 16px;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border-bottom:1px solid var(--line)}
+  .fin .fh h3{margin:0;font-size:16px;margin-right:auto}
+  .fin .stats{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .fin .stats .k{background:#f3f6f9;border-radius:8px;padding:6px 10px;font-size:12.5px;color:var(--muted)}
+  .fin .stats .k b{display:block;font-size:15px;color:var(--ink)}
+  .fin .scroll{max-height:460px;overflow:auto}
+  table.sched{width:100%;border-collapse:collapse;font-size:13px}
+  table.sched th{position:sticky;top:0;background:#f7f9fb;text-align:right;padding:7px 12px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+  table.sched td{padding:5px 12px;text-align:right;border-bottom:1px solid #f0f2f5;font-variant-numeric:tabular-nums}
+  table.sched th:nth-child(-n+3), table.sched td:nth-child(-n+3){text-align:left}
+  table.sched tr.past td{color:#8b95a0}
+  table.sched tr.now td{background:#f1f7dd;font-weight:600;color:var(--ink)}
+  table.sched tr.tot td{font-weight:700;border-top:2px solid var(--line);background:#fafbfc}
+  @media print{aside,header,.bar,.tabs,.head button,.fin .fh button{display:none!important}
+    body{display:block;background:#fff} main{padding:0;overflow:visible} .fin .scroll{max-height:none}}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid #cfd8e2;border-top-color:var(--navy);border-radius:50%;
+        animation:sp .8s linear infinite;vertical-align:-2px;margin-right:6px}
+  @keyframes sp{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><b></b>Fairview</div>
+  <div class="sub">Flexi-rental / Contract Hire Schedule generator</div>
+  <div class="status" id="status"></div>
+</header>
+
+<aside>
+  <div class="top">
+    <button class="primary" id="newCust">+ New customer</button>
+    <input id="search" placeholder="Search customers…">
+  </div>
+  <div id="custList"></div>
+</aside>
+
+<main>
+  <div class="head">
+    <h1 id="title">New customer</h1>
+    <span class="pill" id="dirty">saved</span>
+    <span style="flex:1"></span>
+    <button class="link danger" id="delCust" hidden>Delete customer</button>
+  </div>
+  <div class="tabs"><button class="on" data-tab="form">Contract</button><button data-tab="finance">Finance</button></div>
+  <div id="financeView" hidden></div>
+  <div id="formView">
+  <div class="history" id="history" hidden>
+    <h3>Previous contracts</h3>
+    <div id="histRows"></div>
+  </div>
+  <div id="form"></div>
+  </div>
+</main>
+
+<div class="bar">
+  <button id="saveCust">Save customer</button>
+  <button id="newContract" title="Keep the customer details, reset the contract fields">New contract for this customer</button>
+  <button class="lime" id="generate">Generate PDF</button>
+  <div class="msg" id="msg"></div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let META, customers = [], current = {id: null, contracts: []}, dirty = false;
+
+async function api(path, opts = {}) {
+  let r;
+  try {
+    r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts,
+                           body: opts.body ? JSON.stringify(opts.body) : undefined});
+  } catch (e) {
+    throw new Error("the app isn't running. Double-click \"Start Contract App.bat\" (keep its black window open), then try again.");
+  }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function msg(text, cls = "") { const m = $("#msg"); m.className = "msg " + cls; m.innerHTML = text; }
+function setDirty(v) { dirty = v; const d = $("#dirty"); d.textContent = v ? "unsaved changes" : "saved"; d.className = "pill" + (v ? " dirty" : ""); }
+
+/* ---------- form ---------- */
+function slots(f) { return (f.target && Array.isArray(f.target[1])) ? f.target[1].length : 0; }
+
+function fieldHTML(f) {
+  const id = "f_" + f.key, ph = esc(f.hint || "");
+  let input, note = "";
+  switch (f.kind) {
+    case "multi":
+      input = `<textarea id="${id}" rows="${Math.min(slots(f), 6)}" placeholder="${ph}"></textarea>`;
+      note = `<small data-note="${f.key}">Up to ${slots(f)} lines</small>`; break;
+    case "chars":
+      input = `<input id="${id}" class="chars" maxlength="${slots(f)}" placeholder="${ph || "e.g. E2 6AH"}">`;
+      note = `<small>One character per box (${slots(f)} boxes)</small>`; break;
+    case "date6": case "date":
+      input = `<input id="${id}" type="date">`; break;
+    case "yn":
+      input = f.key === "ins_copy" ? `<select id="${id}"><option>Yes</option><option>No</option></select>`
+                                   : `<select id="${id}"><option>No</option><option>Yes</option><option>N/A</option></select>`; break;
+    default:
+      input = `<input id="${id}" placeholder="${ph}">`;
+  }
+  if (f.note) note += `<small>${esc(f.note)}</small>`;
+  const wide = f.kind === "multi" && slots(f) >= 4 ? " wide" : "";
+  return `<div class="f${wide}"><label for="${id}">${esc(f.label)}</label>${input}${note}</div>`;
+}
+
+function vehTable(name, title) {
+  const cols = META.vehicle_cols;
+  return `<table class="veh" data-table="${name}"><thead><tr><th></th>${cols.map(c => `<th>${esc(c)}</th>`).join("")}<th></th></tr></thead><tbody></tbody></table>
+    <div class="rowbtns"><button type="button" data-add="${name}">+ Add ${title} row</button>
+    <small style="align-self:center;color:var(--muted)">Max ${META.vehicle_rows} rows (fits the page)</small></div>`;
+}
+function addVehRow(name, vals = []) {
+  const tb = document.querySelector(`table[data-table="${name}"] tbody`);
+  if (tb.children.length >= META.vehicle_rows) return;
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="i"></td>` + META.vehicle_cols.map((c, i) => `<td><input value="${esc(vals[i] || "")}"></td>`).join("") +
+                 `<td><button type="button" class="link danger" title="Remove row">✕</button></td>`;
+  tr.querySelector("button").onclick = () => { tr.remove(); renumber(name); setDirty(true); };
+  tb.appendChild(tr); renumber(name);
+}
+function renumber(name) { [...document.querySelectorAll(`table[data-table="${name}"] tbody tr`)].forEach((tr, i) => tr.cells[0].textContent = i + 1); }
+function readVeh(name) {
+  const rows = [...document.querySelectorAll(`table[data-table="${name}"] tbody tr`)].map(tr => [...tr.querySelectorAll("input")].map(i => i.value.trim()));
+  while (rows.length && rows[rows.length - 1].every(v => !v)) rows.pop();
+  return rows;
+}
+function setVeh(name, rows) {
+  document.querySelector(`table[data-table="${name}"] tbody`).innerHTML = "";
+  (rows && rows.length ? rows : [[]]).forEach(r => addVehRow(name, r));
+}
+
+const QUICK = `<section class="card quick"><h2>Quick setup – type these, the rest fills itself <span class="tag k">per contract</span></h2><div class="body">
+  <div class="f"><label for="q_qty">Number of vehicles</label><input id="q_qty" type="number" min="1" step="1" placeholder="5"></div>
+  <div class="f"><label for="q_type">Vehicle type</label><input id="q_type" placeholder="SWB"></div>
+  <div class="f"><label for="q_price">Price per vehicle per week (£, excl. VAT)</label><input id="q_price" type="number" min="0" step="0.01" placeholder="143.35"></div>
+  <div class="f"><label for="q_weeks">Contract length (weeks)</label><input id="q_weeks" type="number" min="1" step="1" value="52"></div>
+  <div class="f"><label for="q_start">Start date</label><input id="q_start" type="date"></div>
+  <div class="f"><label for="q_deposit">Deposit per vehicle (£, optional)</label><input id="q_deposit" type="number" min="0" step="0.01" placeholder="100"></div>
+  <div class="f"><label for="q_vat">VAT rate (%)</label><input id="q_vat" type="number" min="0" step="0.5" value="20"></div>
+  <div class="qsum" id="qsum"></div>
+  <small style="grid-column:1/-1">Fills: period of hire, start/end date, initial payment, number of weekly payments, amount, payment day, commencing date, total charge and the miscellaneous cost box. You can still change any of them below.</small>
+</div></section>`;
+
+function buildForm() {
+  let html = QUICK;
+  META.groups.forEach((g, gi) => {
+    const scope = g.fields[0].scope;
+    const tag = scope === "customer" ? `<span class="tag">saved with customer</span>` : `<span class="tag k">per contract</span>`;
+    html += `<section class="card${gi > 5 && g.title.startsWith("Signatures") ? " closed" : ""}"><h2>${esc(g.title)} ${tag}</h2><div class="body">${g.fields.map(fieldHTML).join("")}</div></section>`;
+    if (g.title === "Telematic & ancillary charges") {
+      html += `<section class="card"><h2>Schedule of vehicles <span class="tag k">per contract</span></h2><div class="body">${vehTable("vehicles", "vehicle")}</div></section>`;
+      html += `<section class="card closed"><h2>Ancillary equipment <span class="tag k">per contract</span></h2><div class="body">${vehTable("ancillary", "equipment")}</div></section>`;
+    }
+  });
+  $("#form").innerHTML = html;
+  document.querySelectorAll("section.card > h2").forEach(h => h.onclick = () => h.parentElement.classList.toggle("closed"));
+  document.querySelectorAll("[data-add]").forEach(b => b.onclick = () => { addVehRow(b.dataset.add); setDirty(true); });
+  $("#form").addEventListener("input", e => { setDirty(true); checkLines(e.target); if (e.target.id.startsWith("q_")) applyQuick(); });
+}
+
+/* ---------- money & dates ---------- */
+const pence = v => Math.round(parseFloat(String(v ?? "").replace(/[^0-9.\-]/g, "")) * 100);
+const gbp = p => "£" + (p / 100).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const pad = n => String(n).padStart(2, "0");
+const parseD = s => { if (!s) return null; let m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s); if (m) return new Date(+m[1], m[2] - 1, +m[3]);
+  m = /^(\d{1,2})[\/.](\d{1,2})[\/.](\d{2,4})$/.exec(s); if (m) return new Date(m[3].length === 2 ? 2000 + +m[3] : +m[3], m[2] - 1, +m[1]); return null; };
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const dot = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
+const slash = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/* ---------- quick setup ---------- */
+const Q = ["qty", "type", "price", "weeks", "start", "deposit", "vat"];
+function readQuick() { const q = {}; Q.forEach(k => q[k] = document.getElementById("q_" + k).value.trim()); return q; }
+function setQuick(q) { q = q || {}; Q.forEach(k => document.getElementById("q_" + k).value = q[k] ?? (k === "weeks" ? "52" : k === "vat" ? "20" : "")); showQuickSummary(); }
+function quickNumbers(q) {
+  const qty = parseInt(q.qty) || 0, price = pence(q.price), weeks = parseInt(q.weeks) || 0, vat = parseFloat(q.vat || "0") || 0;
+  if (!qty || !(price >= 0) || isNaN(price) || !weeks) return null;
+  const weekly = qty * price, weeklyVat = Math.round(weekly * vat / 100), start = parseD(q.start);
+  return {qty, price, weeks, vat, weekly, weeklyVat, weeklyGross: weekly + weeklyVat, start,
+          end: start ? addDays(start, weeks * 7 - 1) : null, dep: q.deposit ? pence(q.deposit) : 0};
+}
+function showQuickSummary() {
+  const n = quickNumbers(readQuick()), el = $("#qsum");
+  if (!n) { el.innerHTML = `<span class="k">Enter number of vehicles, price and weeks to calculate.</span>`; return; }
+  const k = (t, v) => `<span class="k">${t}<b>${v}</b></span>`;
+  el.innerHTML = k("Weekly (net)", gbp(n.weekly)) + k(`VAT ${n.vat}%`, gbp(n.weeklyVat)) + k("Weekly (gross)", gbp(n.weeklyGross)) +
+    k("Payments", `1 initial + ${n.weeks - 1} weekly`) + k("End date", n.end ? slash(n.end) : "set start date") +
+    k("Contract value (net)", gbp(n.weekly * n.weeks)) + k("Contract value (gross)", gbp(n.weeklyGross * n.weeks)) +
+    (n.dep ? k("Deposit", `${gbp(n.dep)} × ${n.qty} = ${gbp(n.dep * n.qty)}`) : "");
+}
+function setField(key, v) { const el = document.getElementById("f_" + key); if (el) { el.value = v; checkLines(el); } }
+function applyQuick() {
+  showQuickSummary();
+  const q = readQuick(), n = quickNumbers(q);
+  if (!n) return;
+  const w = gbp(n.weekly);
+  setField("hire_period", `${n.weeks} weeks`);
+  setField("initial_payment", w);
+  setField("f1_count", String(n.weeks - 1)); setField("f1_freq", "Weekly"); setField("f1_amount", w); setField("f1_each", "week");
+  ["f2_count", "f2_freq", "f2_day", "f2_each", "f2_commencing"].forEach(k => setField(k, "")); setField("f2_amount", "£");
+  setField("total_charge", "£ " + w.slice(1)); setField("total_freq", "weekly");
+  let misc = `One-week advance payment required + VAT.\n${w}`;
+  if (n.dep) misc += `\n${gbp(n.dep)} x ${n.qty} vehicle deposit = ${gbp(n.dep * n.qty)}`;
+  setField("misc_cost", misc);
+  if (n.start) {
+    setField("start_date", iso(n.start)); setField("end_date", iso(n.end));
+    setField("initial_payable_on", iso(n.start)); setField("initial_prior_to", "");
+    setField("f1_day", DAYS[n.start.getDay()]); setField("f1_commencing", slash(addDays(n.start, 7)));
+  }
+  // make sure the vehicle table has a row for every vehicle
+  const tb = document.querySelector('table[data-table="vehicles"] tbody');
+  while (tb.children.length < Math.min(n.qty, META.vehicle_rows)) addVehRow("vehicles");
+}
+
+function checkLines(el) {
+  const key = (el.id || "").slice(2), f = META.byKey[key];
+  if (!f || f.kind !== "multi") return;
+  const n = el.value.split("\n").length, max = slots(f), note = document.querySelector(`[data-note="${key}"]`);
+  note.textContent = n > max ? `${n} lines – only ${max} lines fit; extra lines get squeezed into the last one` : `Up to ${max} lines`;
+  note.className = n > max ? "warn" : "";
+}
+
+function readForm() {
+  const d = {};
+  META.all.forEach(f => { const el = document.getElementById("f_" + f.key); d[f.key] = f.kind === "multi" ? el.value.replace(/\s+$/, "") : el.value.trim(); });
+  d.vehicles = readVeh("vehicles"); d.ancillary = readVeh("ancillary");
+  d.calc = readQuick();
+  return d;
+}
+function fill(data, scope) {   // scope: "customer" | "contract" | undefined(all)
+  META.all.forEach(f => {
+    if (scope && f.scope !== scope) return;
+    const el = document.getElementById("f_" + f.key);
+    let v = data && data[f.key] != null ? data[f.key] : (f.default ?? "");
+    el.value = v; checkLines(el);
+  });
+  if (!scope || scope === "contract") { setVeh("vehicles", data && data.vehicles); setVeh("ancillary", data && data.ancillary); setQuick(data && data.calc); }
+}
+
+/* ---------- customers ---------- */
+async function loadCustomers() {
+  customers = await api("/api/customers");
+  renderCustomers();
+}
+function renderCustomers() {
+  const q = $("#search").value.toLowerCase();
+  const list = customers.filter(c => c.name.toLowerCase().includes(q));
+  $("#custList").innerHTML = list.length ? list.map(c =>
+    `<div class="cust${c.id === current.id ? " active" : ""}" data-id="${c.id}"><span>${esc(c.name)}</span><span class="n">${c.n} contract${c.n === 1 ? "" : "s"}</span></div>`).join("")
+    : `<div class="empty">${customers.length ? "No match." : "No customers yet. Fill in the form and press <b>Save customer</b> or <b>Generate PDF</b>."}</div>`;
+  document.querySelectorAll(".cust").forEach(el => el.onclick = () => openCustomer(+el.dataset.id));
+}
+function confirmLeave() { return !dirty || confirm("You have unsaved changes. Discard them?"); }
+
+async function openCustomer(id, keepContract = false) {
+  if (!keepContract && !confirmLeave()) return;
+  const c = await api("/api/customers/" + id);
+  current = {id: c.id, contracts: c.contracts};
+  fill(c.data, "customer");
+  if (!keepContract) {
+    if (c.contracts.length) {
+      const last = await api("/api/contracts/" + c.contracts[0].id);
+      fill(last.data, "contract");
+      msg(`Contract fields pre-filled from the last contract (${esc(c.contracts[0].schedule_no || "untitled")}). Change what you need.`);
+    } else { fill({}, "contract"); msg(""); }
+  }
+  renderHeader(); renderCustomers(); setDirty(false);
+  if (tab === "finance") renderFinance();
+}
+function renderHeader() {
+  $("#title").textContent = current.id ? (customers.find(c => c.id === current.id)?.name || document.getElementById("f_hirer_name").value || "Customer") : "New customer";
+  $("#delCust").hidden = !current.id;
+  const h = current.contracts || [];
+  $("#history").hidden = !h.length;
+  $("#histRows").innerHTML = h.map(k => `<div class="hrow"><span class="s">${esc(k.schedule_no || "(no number)")}</span><span class="d">${esc(k.created)}</span>
+      <button class="link" data-pdf="${k.id}">Open PDF</button><button class="link" data-folder="${k.id}">Show in folder</button>
+      <button class="link" data-load="${k.id}">Load into form</button><button class="link danger" data-delk="${k.id}">Remove</button></div>`).join("");
+  document.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => window.open("/pdf/" + b.dataset.pdf, "_blank"));
+  document.querySelectorAll("[data-folder]").forEach(b => b.onclick = () => api("/api/open-folder/" + b.dataset.folder, {method: "POST"}));
+  document.querySelectorAll("[data-load]").forEach(b => b.onclick = async () => {
+    if (!confirmLeave()) return;
+    const k = await api("/api/contracts/" + b.dataset.load); fill(k.data, "contract"); setDirty(false);
+    msg("Loaded contract " + esc(k.data.schedule_no || "") + " into the form.");
+  });
+  document.querySelectorAll("[data-delk]").forEach(b => b.onclick = async () => {
+    if (!confirm("Remove this contract from the history? (The PDF file itself is kept.)")) return;
+    await api("/api/contracts/" + b.dataset.delk, {method: "DELETE"}); await openCustomer(current.id, true); await loadCustomers();
+  });
+}
+
+/* ---------- finance ---------- */
+let tab = "form";
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+function showTab(t) {
+  tab = t;
+  document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+  $("#formView").hidden = t !== "form"; $("#financeView").hidden = t !== "finance";
+  document.querySelector(".bar").style.display = t === "form" ? "" : "none";
+  if (t === "finance") renderFinance();
+}
+function contractNumbers(d) {   // works for contracts made with or without the quick setup
+  const c = d.calc || {};
+  const n = quickNumbers(c);
+  const start = parseD(c.start) || parseD(d.start_date);
+  if (n && start) return {...n, start, end: addDays(start, n.weeks * 7 - 1), type: c.type || ""};
+  const weeks = parseInt(c.weeks) || parseInt(d.hire_period) || 0;
+  const weekly = pence(d.f1_amount) || pence(d.initial_payment) || pence(d.total_charge);
+  if (!start || !weeks || !weekly) return null;
+  const vat = parseFloat(c.vat || "20"), weeklyVat = Math.round(weekly * vat / 100);
+  const qty = parseInt(c.qty) || (d.vehicles || []).length || 0;
+  return {qty, weeks, vat, weekly, weeklyVat, weeklyGross: weekly + weeklyVat, start, end: addDays(start, weeks * 7 - 1),
+          dep: 0, price: qty ? Math.round(weekly / qty) : 0, type: c.type || ""};
+}
+function scheduleRows(n) {
+  const rows = [];
+  for (let i = 1; i <= n.weeks; i++) {
+    const from = addDays(n.start, (i - 1) * 7), to = addDays(from, 6);
+    rows.push({i, from, to, due: i === 1 ? "Initial – on/before start" : `${DAYS[from.getDay()].slice(0, 3)} ${slash(from)}`,
+               net: n.weekly, vat: n.weeklyVat, gross: n.weeklyGross});
+  }
+  return rows;
+}
+async function renderFinance() {
+  const el = $("#financeView");
+  if (!current.id) { el.innerHTML = `<div class="empty">Pick a customer on the left to see their finance schedules.</div>`; return; }
+  if (!current.contracts.length) { el.innerHTML = `<div class="empty">No contracts yet for this customer. Generate a PDF first – its payment schedule will appear here.</div>`; return; }
+  el.innerHTML = `<div class="empty"><span class="spin"></span>Loading…</div>`;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const cards = [];
+  let allWeekly = 0, allWeeklyGross = 0;
+  for (const k of current.contracts) {
+    const d = (await api("/api/contracts/" + k.id)).data, n = contractNumbers(d);
+    if (!n) { cards.push(`<div class="fin"><div class="fh"><h3>${esc(d.schedule_no || "(no number)")}</h3></div><div class="empty">Not enough info for a schedule (needs start date, weeks and weekly amount).</div></div>`); continue; }
+    const rows = scheduleRows(n);
+    const nowIdx = rows.findIndex(r => today >= r.from && today <= r.to);
+    const active = nowIdx >= 0;
+    if (active) { allWeekly += n.weekly; allWeeklyGross += n.weeklyGross; }
+    const done = rows.filter(r => r.to < today).length + (active ? 1 : 0);
+    const st = (t, v) => `<span class="k">${t}<b>${v}</b></span>`;
+    let body = rows.map((r, idx) => `<tr class="${idx === nowIdx ? "now" : r.to < today ? "past" : ""}"><td>${r.i}</td><td>${dot(r.from)} - ${dot(r.to)}</td><td>${esc(r.due)}</td>
+      <td>${gbp(r.net)}</td><td>${gbp(r.vat)}</td><td>${gbp(r.gross)}</td><td>${gbp(r.gross * r.i)}</td></tr>`).join("");
+    body += `<tr class="tot"><td colspan="3">Total – ${n.weeks} weeks</td><td>${gbp(n.weekly * n.weeks)}</td><td>${gbp(n.weeklyVat * n.weeks)}</td><td>${gbp(n.weeklyGross * n.weeks)}</td><td></td></tr>`;
+    cards.push(`<div class="fin" data-k="${k.id}">
+      <div class="fh"><h3>${esc(d.schedule_no || "(no number)")}</h3>
+        <span class="pill">${active ? `Week ${nowIdx + 1} of ${n.weeks}` : today < n.start ? "Not started" : "Finished"}</span>
+        <button class="link" data-csv="${k.id}">Download CSV</button><button class="link" onclick="window.print()">Print</button></div>
+      <div class="stats">${st("Vehicles", `${n.qty || "?"}${n.type ? " × " + esc(n.type) : ""}`)}${n.price ? st("Per vehicle / week", gbp(n.price)) : ""}
+        ${st("Weekly net", gbp(n.weekly))}${st(`VAT ${n.vat}%`, gbp(n.weeklyVat))}${st("Weekly gross", gbp(n.weeklyGross))}
+        ${st("Period", `${slash(n.start)} – ${slash(n.end)}`)}${st("Payments", `1 initial + ${n.weeks - 1} weekly`)}
+        ${st("Remaining", `${n.weeks - done} weeks · ${gbp(n.weeklyGross * (n.weeks - done))} gross`)}
+        ${n.dep ? st("Deposit", gbp(n.dep * n.qty)) : ""}</div>
+      <div class="scroll"><table class="sched"><thead><tr><th>Week</th><th>Period</th><th>Due</th><th>Net</th><th>VAT</th><th>Gross</th><th>Running total</th></tr></thead><tbody>${body}</tbody></table></div></div>`);
+    if (!window._csv) window._csv = {};
+    window._csv[k.id] = [["Week", "From", "To", "Due", "Net", "VAT", "Gross"], ...rows.map(r => [r.i, dot(r.from), dot(r.to), r.due, (r.net / 100).toFixed(2), (r.vat / 100).toFixed(2), (r.gross / 100).toFixed(2)])];
+    window._csvName = window._csvName || {}; window._csvName[k.id] = (d.schedule_no || "schedule") + " payment schedule.csv";
+  }
+  const summary = `<div class="fin"><div class="stats"><span class="k">Contracts<b>${current.contracts.length}</b></span>
+    <span class="k">Running this week (net)<b>${gbp(allWeekly)}</b></span><span class="k">Running this week (gross)<b>${gbp(allWeeklyGross)}</b></span></div></div>`;
+  el.innerHTML = summary + cards.join("");
+  el.querySelectorAll("[data-csv]").forEach(b => b.onclick = () => {
+    const csv = window._csv[b.dataset.csv].map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + csv], {type: "text/csv"}));
+    a.download = window._csvName[b.dataset.csv]; a.click();
+  });
+}
+
+/* ---------- actions ---------- */
+$("#newCust").onclick = () => { if (!confirmLeave()) return; current = {id: null, contracts: []}; fill({}); renderHeader(); renderCustomers(); setDirty(false); msg(""); showTab("form"); document.getElementById("f_hirer_name").focus(); };
+$("#search").oninput = renderCustomers;
+$("#saveCust").onclick = async () => {
+  const d = readForm();
+  if (!d.hirer_name) { msg("Enter the Hirer (company name) first.", "err"); return; }
+  const r = await api("/api/customers", {method: "POST", body: {id: current.id, data: d}});
+  current.id = r.id; await loadCustomers(); renderHeader(); setDirty(false); msg("Customer saved.", "ok");
+};
+$("#newContract").onclick = () => { fill({}, "contract"); setDirty(true); msg("Contract fields reset – customer details kept."); };
+$("#delCust").onclick = async () => {
+  if (!current.id || !confirm("Delete this customer and their contract history? (PDF files already created are kept.)")) return;
+  await api("/api/customers/" + current.id, {method: "DELETE"});
+  current = {id: null, contracts: []}; fill({}); setDirty(false); await loadCustomers(); renderHeader(); msg("Customer deleted.");
+};
+$("#generate").onclick = async () => {
+  const d = readForm();
+  if (!d.hirer_name) { msg("Enter the Hirer (company name) first.", "err"); return; }
+  const btn = $("#generate"); btn.disabled = true;
+  msg(`<span class="spin"></span>Word is building the PDF… (a few seconds)`);
+  try {
+    const r = await api("/api/generate", {method: "POST", body: {customer_id: current.id, data: d}});
+    window.open("/pdf/" + r.contract_id, "_blank");
+    await loadCustomers(); await openCustomer(r.customer_id, true); setDirty(false);
+    msg("PDF saved: " + esc(r.pdf), "ok");
+  } catch (e) { msg("Could not create the PDF: " + esc(e.message), "err"); }
+  finally { btn.disabled = false; }
+};
+window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+/* ---------- start ---------- */
+(async () => {
+  if (location.protocol === "file:") {
+    document.body.innerHTML = '<p style="padding:30px;font-size:16px">Don\'t open this file directly. Double-click <b>Start Contract App.bat</b> in the B2B CONTRACTS folder instead.</p>';
+    return;
+  }
+  META = await api("/api/fields");
+  META.all = META.groups.flatMap(g => g.fields);
+  META.byKey = Object.fromEntries(META.all.map(f => [f.key, f]));
+  buildForm(); fill({}); setDirty(false);
+  await loadCustomers();
+  $("#status").textContent = "Data stays on this PC";
+})();
+</script>
+</body>
+</html>
