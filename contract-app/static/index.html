@@ -67,6 +67,13 @@
   table.veh td{padding:3px}
   table.veh td.i{width:28px;color:var(--muted);font-size:12px;text-align:right}
   table.veh input{padding:5px 7px}
+  .regdd{position:absolute;z-index:50;background:var(--card);border:1px solid var(--line);border-radius:6px;
+         box-shadow:0 6px 18px rgba(11,58,91,.15);min-width:260px;max-height:280px;overflow:auto;font-size:13px}
+  .regdd div{padding:6px 10px;cursor:pointer;display:flex;gap:10px;align-items:baseline}
+  .regdd div b{font-family:Consolas,monospace;letter-spacing:.5px;color:var(--navy)}
+  .regdd div span{color:var(--muted)}
+  .regdd div.on,.regdd div:hover{background:#eef4fa}
+  .regdd .note{cursor:default;color:var(--muted);font-style:italic}
   .rowbtns{grid-column:1/-1;display:flex;gap:8px}
 
   button{font:inherit;border:1px solid #c7d0da;background:#fff;color:var(--ink);border-radius:7px;padding:7px 13px;cursor:pointer}
@@ -217,21 +224,67 @@ function addVehRow(name, vals = []) {
   if (name === "vehicles") vehLookup(tr);
   tb.appendChild(tr); renumber(name);
 }
-/* typing a registration fills Make/Model from the Yardao fleet */
+/* typing a registration shows matching Yardao fleet vehicles; picking one fills Make/Model */
+const regDD = document.createElement("div");
+regDD.className = "regdd"; regDD.hidden = true;
+document.addEventListener("DOMContentLoaded", () => document.body.appendChild(regDD));
+if (document.body) document.body.appendChild(regDD);
 function vehLookup(tr) {
   const ins = tr.querySelectorAll("input");
   const mm = ins[META.vehicle_cols.indexOf("Make/Model")], reg = ins[META.vehicle_cols.indexOf("Registration")];
   if (!mm || !reg) return;
-  reg.placeholder = "type reg, e.g. BK24LNT";
+  reg.placeholder = "type reg, e.g. BK24";
+  reg.autocomplete = "off";
+  let items = [], on = -1, timer = null, seq = 0;
+  const fillMM = v => {
+    const text = [v.make, v.model].filter(Boolean).join(" ");
+    if (text && (!mm.value.trim() || mm.dataset.auto === "1")) { mm.value = text; mm.dataset.auto = "1"; }
+  };
+  const pick = v => {
+    reg.value = v.plate; reg.title = "Yardao: " + v.registration; reg.style.borderColor = "";
+    fillMM(v); setDirty(true); close();
+  };
+  const close = () => { regDD.hidden = true; items = []; on = -1; };
+  const draw = (note) => {
+    const r = reg.getBoundingClientRect();
+    regDD.style.left = (r.left + window.scrollX) + "px";
+    regDD.style.top = (r.bottom + window.scrollY + 2) + "px";
+    regDD.innerHTML = note ? `<div class="note">${esc(note)}</div>`
+      : items.map((v, i) => `<div data-i="${i}" class="${i === on ? "on" : ""}"><b>${esc(v.plate)}</b><span>${esc([v.make, v.model].filter(Boolean).join(" "))}</span></div>`).join("");
+    regDD.querySelectorAll("[data-i]").forEach(d => d.onmousedown = e => { e.preventDefault(); pick(items[+d.dataset.i]); });
+    regDD.hidden = false;
+  };
+  reg.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = reg.value.replace(/[^A-Za-z0-9]/g, "");
+    if (q.length < 2) { close(); return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      draw("Searching the fleet…");
+      try {
+        const res = await api("/api/vehicles?q=" + encodeURIComponent(q));
+        if (my !== seq || document.activeElement !== reg) return;
+        items = res; on = res.length ? 0 : -1;
+        res.length ? draw() : draw("No vehicle in the fleet matches \"" + reg.value.trim() + "\"");
+      } catch (e) { if (my === seq) draw("Fleet lookup failed: " + e.message); }
+    }, 200);
+  });
+  reg.addEventListener("keydown", e => {
+    if (regDD.hidden || !items.length) return;
+    if (e.key === "ArrowDown") { on = (on + 1) % items.length; draw(); e.preventDefault(); }
+    else if (e.key === "ArrowUp") { on = (on - 1 + items.length) % items.length; draw(); e.preventDefault(); }
+    else if (e.key === "Enter" || e.key === "Tab") { if (on >= 0) { pick(items[on]); if (e.key === "Enter") e.preventDefault(); } }
+    else if (e.key === "Escape") close();
+  });
+  reg.addEventListener("blur", () => setTimeout(close, 150));
+  // typed in full and left the box without picking: still look it up
   reg.addEventListener("change", async () => {
     const r = reg.value.trim();
     if (!r) return;
     try {
       const v = await api("/api/vehicle?reg=" + encodeURIComponent(r));
       if (!v.found) { reg.title = "Not found in the Yardao fleet"; reg.style.borderColor = "#d97706"; return; }
-      reg.title = "Yardao: " + v.registration; reg.style.borderColor = "";
-      const text = [v.make, v.model].filter(Boolean).join(" ");
-      if (text && (!mm.value.trim() || mm.dataset.auto === "1")) { mm.value = text; mm.dataset.auto = "1"; setDirty(true); }
+      reg.title = "Yardao: " + v.registration; reg.style.borderColor = ""; fillMM(v); setDirty(true);
     } catch (e) { reg.title = "Yardao lookup failed: " + e.message; reg.style.borderColor = "#d97706"; }
   });
   mm.addEventListener("input", () => { mm.dataset.auto = ""; });  // typed by hand: leave it alone

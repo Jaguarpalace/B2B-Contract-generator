@@ -64,3 +64,25 @@ def lookup(reg):
             return {"registration": v.get("registration") or "", "make": (v.get("make") or "").strip(),
                     "model": (v.get("model") or "").strip()}
     return None
+
+
+def search(q, limit=8):
+    """Vehicles with a plate containing q (plates starting with q first): [{plate, registration, make, model}]."""
+    want = norm(q)
+    if len(want) < 2:
+        return []
+    hits = []
+    for v in _vehicles():
+        reg = v.get("registration") or ""
+        parts = [p for p in (norm(x) for x in re.split(r"[()/,]", reg)) if p] or [norm(reg)]
+        best = None
+        for p in parts:
+            if want in p:
+                rank = (0 if p.startswith(want) else 1, len(p))
+                if best is None or rank < best[0]:
+                    best = (rank, p)
+        if best:
+            hits.append((best[0], best[1], reg, v))
+    hits.sort(key=lambda h: (h[0], h[1]))
+    return [{"plate": p, "registration": reg, "make": (v.get("make") or "").strip(),
+             "model": (v.get("model") or "").strip()} for _, p, reg, v in hits[:limit]]

@@ -125,6 +125,13 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "/api/status":
             return self.send(200, {"storage": STORE.kind, "label": STORE.label, "cloud": CLOUD})
 
+        if method == "GET" and path == "/api/vehicles":
+            q = (parse_qs(urlparse(self.path).query).get("q") or [""])[0]
+            try:
+                return self.send(200, fleet.search(q))
+            except fleet.FleetError as e:
+                return self.send(502, {"error": str(e)})
+
         if method == "GET" and path == "/api/vehicle":
             reg = (parse_qs(urlparse(self.path).query).get("reg") or [""])[0]
             try:
