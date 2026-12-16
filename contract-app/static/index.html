@@ -158,13 +158,15 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 let META, customers = [], current = {id: null, contracts: []}, dirty = false;
 
+let CLOUD = false;  // running on the website (no Word, no PC folders)
 async function api(path, opts = {}) {
   let r;
   try {
     r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts,
                            body: opts.body ? JSON.stringify(opts.body) : undefined});
   } catch (e) {
-    throw new Error("the app isn't running. Double-click \"Start Contract App.bat\" (keep its black window open), then try again.");
+    throw new Error(CLOUD ? "couldn't reach the server - check your internet connection and try again."
+                          : "the app isn't running. Double-click \"Start Contract App.bat\" (keep its black window open), then try again.");
   }
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
@@ -371,10 +373,11 @@ function renderHeader() {
   const h = current.contracts || [];
   $("#history").hidden = !h.length;
   $("#histRows").innerHTML = h.map(k => `<div class="hrow"><span class="s">${esc(k.schedule_no || "(no number)")}</span><span class="d">${esc(k.created)}</span>
-      <button class="link" data-pdf="${k.id}">Open PDF</button><button class="link" data-folder="${k.id}">Show in folder</button>
+      <button class="link" data-pdf="${k.id}">Open PDF</button>${CLOUD ? "" : `<button class="link" data-folder="${k.id}">Show in folder</button>`}
       <button class="link" data-load="${k.id}">Load into form</button><button class="link danger" data-delk="${k.id}">Remove</button></div>`).join("");
   document.querySelectorAll("[data-pdf]").forEach(b => b.onclick = () => window.open("/pdf/" + b.dataset.pdf, "_blank"));
-  document.querySelectorAll("[data-folder]").forEach(b => b.onclick = () => api("/api/open-folder/" + b.dataset.folder, {method: "POST"}));
+  document.querySelectorAll("[data-folder]").forEach(b => b.onclick = async () => {
+    const r = await api("/api/open-folder/" + b.dataset.folder, {method: "POST"}); if (!r.ok && r.error) msg(esc(r.error), "err"); });
   document.querySelectorAll("[data-load]").forEach(b => b.onclick = async () => {
     if (!confirmLeave()) return;
     const k = await api("/api/contracts/" + b.dataset.load); fill(k.data, "contract"); setDirty(false);
@@ -481,12 +484,13 @@ $("#generate").onclick = async () => {
   const d = readForm();
   if (!d.hirer_name) { msg("Enter the Hirer (company name) first.", "err"); return; }
   const btn = $("#generate"); btn.disabled = true;
-  msg(`<span class="spin"></span>Word is building the PDF… (a few seconds)`);
+  msg(`<span class="spin"></span>Building the PDF… (a few seconds)`);
   try {
     const r = await api("/api/generate", {method: "POST", body: {customer_id: current.id, data: d}});
     window.open("/pdf/" + r.contract_id, "_blank");
     await loadCustomers(); await openCustomer(r.customer_id, true); setDirty(false);
-    msg("PDF saved: " + esc(r.pdf), "ok");
+    if (r.warning) msg(esc(r.warning), "err");
+    else msg(CLOUD ? "PDF saved to the cloud: " + esc(r.pdf) : "PDF saved: " + esc(r.pdf), "ok");
   } catch (e) { msg("Could not create the PDF: " + esc(e.message), "err"); }
   finally { btn.disabled = false; }
 };
@@ -502,8 +506,9 @@ window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); 
   META.all = META.groups.flatMap(g => g.fields);
   META.byKey = Object.fromEntries(META.all.map(f => [f.key, f]));
   buildForm(); fill({}); setDirty(false);
+  try { const st = await api("/api/status"); CLOUD = !!st.cloud; $("#status").textContent = (st.storage === "supabase" ? "☁ " : "💾 ") + st.label; }
+  catch (e) { $("#status").textContent = ""; }
   await loadCustomers();
-  $("#status").textContent = "Data stays on this PC";
 })();
 </script>
 </body>

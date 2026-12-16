@@ -33,3 +33,46 @@ Generated PDFs go to `Generated Contracts/<Customer>/`, customer data to `contra
 
 If the contract layout changes, rebuild the template:
 `python contract-app/build_template.py "path/to/new contract.docx"` (field positions in `fields.py` may need updating).
+
+## Supabase (cloud memory)
+Customers, contracts and PDFs can be stored in Supabase instead of only on this PC.
+
+1. Open `.env` in the project folder (git-ignored) and paste your Supabase personal access token
+   (`SUPABASE_ACCESS_TOKEN=sbp_...`, from https://supabase.com/dashboard/account/tokens).
+   Add `SUPABASE_PROJECT_REF=` if the account has more than one project.
+2. Run `python contract-app/setup_supabase.py` – creates the tables (row level security on, no public access),
+   a private `contracts` storage bucket, saves the project URL + secret key into `.env`, and copies existing local
+   customers/contracts/PDFs up.
+3. Restart the app – the header shows "Saved to Supabase (cloud)".
+
+Without `.env` settings the app keeps everything in `contract-app/data/contracts.db`.
+
+
+## Website (Vercel)
+
+The same app runs on Vercel, password-protected, with everything stored in Supabase.
+
+- Vercel has no Microsoft Word, so there the PDF is made by `contract-app/stamp.py`: it writes the values
+  onto `stamp/blank.pdf` (Word's own render of the empty form, with Word's fonts) at the positions Word
+  uses, which were measured from Word itself (`stamp/layout.json`). Tested letter by letter against
+  Word's PDF of the same contract: every letter in the same place (within 0.1pt).
+- A value Word would wrap onto a second line in its box is refused with a message, so a PDF from the
+  site never differs from Word's.
+- On the PC the app still uses Word itself.
+
+**Vercel settings -> Environment Variables** (then redeploy):
+
+| Name | Value |
+|---|---|
+| `SUPABASE_URL` | same as in `.env` |
+| `SUPABASE_SERVICE_KEY` | same as in `.env` (secret - only ever in Vercel's settings) |
+| `APP_PASSWORD` | a password of your choice; the browser asks for it (any user name) |
+
+Without `APP_PASSWORD` the site stays locked.
+
+**If the Word template changes**, re-measure on the PC (needs Word, about 5 minutes) and push the
+updated `contract-app/stamp/` folder:
+
+    cd contract-app
+    python tools/build_stamp.py
+    python tools/compare.py some_contract.json out_folder   # pixel + letter check against Word

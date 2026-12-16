@@ -2,65 +2,47 @@
 Fairview contract generator - local app.
 
 Start:  double-click "Start Contract App.bat"  (or: python app.py)
-Opens http://127.0.0.1:8765 in your browser. Everything stays on this PC.
+Opens http://127.0.0.1:8765 in your browser. Data goes to Supabase if set up (see setup_supabase.py),
+otherwise it stays on this PC.
+
+On Vercel (api/index.py) the same app runs without Word: PDFs are stamped onto Word's own blank render
+(stamp.py), stored in Supabase only, and every request needs the APP_PASSWORD.
 """
+import base64
+import hmac
 import json
 import os
 import re
-import sqlite3
 import threading
 import traceback
 import webbrowser
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 import fields as FD
 import generator
+import stamp
+import store
 
 HERE = Path(__file__).parent
-DB_PATH = HERE / "data" / "contracts.db"
 OUT_DIR = HERE.parent / "Generated Contracts"
 PORT = 8765
 WORD_LOCK = threading.Lock()
+CLOUD = bool(os.environ.get("VERCEL"))  # no Word, no local disk: stamp the PDF, keep it in Supabase
 
 
 # ---------------------------------------------------------------------------------------------
-# storage
+# storage (Supabase if configured in ../.env, otherwise a local database file) - see store.py
 # ---------------------------------------------------------------------------------------------
 
-def db():
-    DB_PATH.parent.mkdir(exist_ok=True)
-    con = sqlite3.connect(DB_PATH)
-    con.row_factory = sqlite3.Row
-    con.executescript("""
-    CREATE TABLE IF NOT EXISTS customers(
-        id INTEGER PRIMARY KEY, name TEXT NOT NULL, data TEXT NOT NULL,
-        created TEXT NOT NULL, updated TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS contracts(
-        id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES customers(id),
-        schedule_no TEXT, data TEXT NOT NULL, pdf_path TEXT, created TEXT NOT NULL);
-    """)
-    return con
+STORE = None
 
 
-def now():
-    return datetime.now().strftime("%Y-%m-%d %H:%M")
-
-
-def save_customer(con, cid, data):
+def save_customer(cid, data):
     cust = {k: data.get(k, "") for k in FD.CUSTOMER_KEYS}
     name = (cust.get("hirer_name") or "").strip() or "(unnamed customer)"
-    if cid:
-        con.execute("UPDATE customers SET name=?, data=?, updated=? WHERE id=?",
-                    (name, json.dumps(cust), now(), cid))
-    else:
-        cur = con.execute("INSERT INTO customers(name, data, created, updated) VALUES(?,?,?,?)",
-                          (name, json.dumps(cust), now(), now()))
-        cid = cur.lastrowid
-    con.commit()
-    return cid
+    return STORE.save_customer(cid, name, cust)
 
 
 def safe_name(s):
@@ -92,14 +74,30 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length") or 0)
         return json.loads(self.rfile.read(n) or b"{}")
 
+    def authorised(self):
+        """Basic auth with the shared APP_PASSWORD (any user name). Locked shut if the password isn't set."""
+        want = os.environ.get("APP_PASSWORD", "")
+        if not want:
+            return not CLOUD
+        try:
+            kind, _, token = (self.headers.get("Authorization") or "").partition(" ")
+            given = base64.b64decode(token).decode("utf-8").partition(":")[2] if kind.lower() == "basic" else ""
+        except Exception:
+            given = ""
+        return hmac.compare_digest(given.encode(), want.encode())
+
     def route(self, method):
         path = unquote(urlparse(self.path).path)
+        if not self.authorised():
+            if CLOUD and not os.environ.get("APP_PASSWORD"):
+                return self.send(503, "Locked: set APP_PASSWORD in Vercel's environment variables.", "text/plain")
+            self.send_response(401)
+            self.send_header("WWW-Authenticate", 'Basic realm="Fairview contracts", charset="UTF-8"')
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         try:
-            con = db()
-            try:
-                return self.dispatch(method, path, con)
-            finally:
-                con.close()
+            return self.dispatch(method, path)
         except Exception as e:  # show errors in the UI rather than failing silently
             traceback.print_exc()
             self.send(500, {"error": str(e)})
@@ -113,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self.route("DELETE")
 
-    def dispatch(self, method, path, con):
+    def dispatch(self, method, path):
         m = lambda pat: re.fullmatch(pat, path)
 
         if method == "GET" and path in ("/", "/index.html"):
@@ -123,47 +121,58 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, {"groups": FD.GROUPS, "vehicle_cols": FD.VEHICLE_COLS,
                                    "vehicle_rows": FD.VEHICLE_ROWS})
 
+        if method == "GET" and path == "/api/status":
+            return self.send(200, {"storage": STORE.kind, "label": STORE.label, "cloud": CLOUD})
+
         if method == "GET" and path == "/api/customers":
-            rows = con.execute("""SELECT c.id, c.name, c.updated,
-                                  (SELECT COUNT(*) FROM contracts k WHERE k.customer_id=c.id) AS n
-                                  FROM customers c ORDER BY c.name COLLATE NOCASE""").fetchall()
-            return self.send(200, [dict(r) for r in rows])
+            return self.send(200, STORE.list_customers())
 
         if (r := m(r"/api/customers/(\d+)")) and method == "GET":
-            c = con.execute("SELECT * FROM customers WHERE id=?", (r[1],)).fetchone()
-            if not c:
-                return self.send(404, {"error": "not found"})
-            ks = con.execute("SELECT id, schedule_no, created, pdf_path FROM contracts WHERE customer_id=? "
-                             "ORDER BY id DESC", (r[1],)).fetchall()
-            return self.send(200, {"id": c["id"], "name": c["name"], "data": json.loads(c["data"]),
-                                   "contracts": [dict(k) for k in ks]})
+            c = STORE.get_customer(int(r[1]))
+            return self.send(200, c) if c else self.send(404, {"error": "not found"})
 
         if (r := m(r"/api/customers/(\d+)")) and method == "DELETE":
-            con.execute("DELETE FROM contracts WHERE customer_id=?", (r[1],))
-            con.execute("DELETE FROM customers WHERE id=?", (r[1],))
-            con.commit()
+            STORE.delete_customer(int(r[1]))
             return self.send(200, {"ok": True})
 
         if method == "POST" and path == "/api/customers":
             b = self.body()
-            cid = save_customer(con, b.get("id"), b.get("data", {}))
-            return self.send(200, {"id": cid})
+            return self.send(200, {"id": save_customer(b.get("id"), b.get("data", {}))})
 
         if (r := m(r"/api/contracts/(\d+)")) and method == "GET":
-            k = con.execute("SELECT * FROM contracts WHERE id=?", (r[1],)).fetchone()
+            k = STORE.get_contract(int(r[1]))
             if not k:
                 return self.send(404, {"error": "not found"})
-            return self.send(200, {"id": k["id"], "customer_id": k["customer_id"], "data": json.loads(k["data"])})
+            return self.send(200, {"id": k["id"], "customer_id": k["customer_id"], "data": k["data"]})
 
         if (r := m(r"/api/contracts/(\d+)")) and method == "DELETE":
-            con.execute("DELETE FROM contracts WHERE id=?", (r[1],))
-            con.commit()
+            STORE.delete_contract(int(r[1]))
             return self.send(200, {"ok": True})
+
+        if method == "POST" and path == "/api/generate" and CLOUD:
+            b = self.body()
+            data = b.get("data", {})
+            try:
+                pdf_bytes = stamp.stamp(data)
+            except stamp.StampError as e:
+                return self.send(400, {"error": str(e) + " - shorten it and try again."})
+            cid = save_customer(b.get("customer_id"), data)
+            pdf = Path("/tmp") / f"{safe_name(data.get('schedule_no') or 'Contract')}.pdf"
+            pdf.write_bytes(pdf_bytes)
+            kid = STORE.add_contract(cid, data.get("schedule_no", ""), data, "")
+            try:
+                STORE.upload_files({"id": kid, "customer_id": cid}, [pdf])
+            except Exception:
+                STORE.delete_contract(kid)  # no PDF anywhere: don't leave a contract pointing at nothing
+                raise
+            finally:
+                pdf.unlink(missing_ok=True)
+            return self.send(200, {"customer_id": cid, "contract_id": kid, "pdf": pdf.name, "warning": None})
 
         if method == "POST" and path == "/api/generate":
             b = self.body()
             data = b.get("data", {})
-            cid = save_customer(con, b.get("customer_id"), data)
+            cid = save_customer(b.get("customer_id"), data)
             cust_name = safe_name(data.get("hirer_name") or "Customer")
             sched = safe_name(data.get("schedule_no") or "Contract")
             folder = OUT_DIR / cust_name
@@ -175,23 +184,29 @@ class Handler(BaseHTTPRequestHandler):
                 n += 1
             with WORD_LOCK:
                 generator.generate(data, pdf)
-            cur = con.execute("INSERT INTO contracts(customer_id, schedule_no, data, pdf_path, created) "
-                              "VALUES(?,?,?,?,?)", (cid, data.get("schedule_no", ""), json.dumps(data),
-                                                    str(pdf), now()))
-            con.commit()
-            return self.send(200, {"customer_id": cid, "contract_id": cur.lastrowid, "pdf": str(pdf)})
+            kid = STORE.add_contract(cid, data.get("schedule_no", ""), data, str(pdf))
+            warning = None
+            try:
+                STORE.upload_files({"id": kid, "customer_id": cid}, [pdf, pdf.with_suffix(".docx")])
+            except Exception as e:  # PDF is safe on this PC; tell the user the cloud copy failed
+                warning = f"PDF made, but the cloud copy failed: {e}"
+            return self.send(200, {"customer_id": cid, "contract_id": kid, "pdf": str(pdf), "warning": warning})
 
         if (r := m(r"/pdf/(\d+)(?:/.*)?")) and method == "GET":
-            k = con.execute("SELECT pdf_path FROM contracts WHERE id=?", (r[1],)).fetchone()
-            if not k or not k["pdf_path"] or not Path(k["pdf_path"]).exists():
-                return self.send(404, "PDF not found (moved or deleted?)", "text/plain")
-            return self.send(200, Path(k["pdf_path"]).read_bytes(), "application/pdf")
+            k = STORE.get_contract(int(r[1]))
+            if k and k["pdf_path"] and not CLOUD and Path(k["pdf_path"]).exists():
+                return self.send(200, Path(k["pdf_path"]).read_bytes(), "application/pdf")
+            pdf = STORE.download_pdf(k) if k else None  # not on this PC - fetch the cloud copy
+            if pdf:
+                return self.send(200, pdf, "application/pdf")
+            return self.send(404, "PDF not found (moved or deleted?)", "text/plain")
 
-        if (r := m(r"/api/open-folder/(\d+)")) and method == "POST":
-            k = con.execute("SELECT pdf_path FROM contracts WHERE id=?", (r[1],)).fetchone()
+        if (r := m(r"/api/open-folder/(\d+)")) and method == "POST" and not CLOUD:
+            k = STORE.get_contract(int(r[1]))
             if k and k["pdf_path"] and Path(k["pdf_path"]).exists():
                 os.system(f'explorer /select,"{k["pdf_path"]}"')
-            return self.send(200, {"ok": True})
+                return self.send(200, {"ok": True})
+            return self.send(200, {"ok": False, "error": "That PDF isn't on this PC - use Open PDF to get the cloud copy."})
 
         return self.send(404, {"error": "unknown " + path})
 
@@ -206,7 +221,8 @@ def main():
         import build_template
         build_template.build(str(HERE.parent / "Fairview Contract Hire Schedule FVSLPL260821.docx"),
                              generator.TEMPLATE)
-    db().close()
+    global STORE
+    STORE = store.get_store()
     url = f"http://127.0.0.1:{PORT}/"
     try:
         srv = Server(("127.0.0.1", PORT), Handler)
@@ -215,6 +231,7 @@ def main():
         webbrowser.open(url)
         return
     print(f"Fairview contract app running at {url}  (close this window to stop)")
+    print("Storage: " + STORE.label)
     if not os.environ.get("NO_BROWSER"):
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
     srv.serve_forever()

@@ -2,6 +2,7 @@
 contract-app/data/
 Generated Contracts/
 *.pdf
+!contract-app/stamp/blank.pdf
 Fairview Contract Hire Schedule *.docx
 contract-app/test_sample.json
 
@@ -10,3 +11,8 @@ __pycache__/
 *.pyc
 .claude/
 ~$*
+
+# Supabase keys
+.env
+.env.*
+contract-app/supabase_schema.sql
