@@ -143,10 +143,10 @@ def _wrap(L, base, size, hs, x0, right, text):
         trial = (cur + w)
         if not cur or w.isspace() or x0 + _width(L, base, size, trial.rstrip(" "), hs) <= right:
             cur = trial
-            continue
-        lines.append(cur.rstrip(" "))
-        cur = w
-        while x0 + _width(L, base, size, cur, hs) > right and len(cur) > 1:
+        else:
+            lines.append(cur.rstrip(" "))
+            cur = w
+        while x0 + _width(L, base, size, cur.rstrip(" "), hs) > right and len(cur.rstrip(" ")) > 1:
             n = len(cur)
             while n > 1 and x0 + _width(L, base, size, cur[:n], hs) > right:
                 n -= 1
