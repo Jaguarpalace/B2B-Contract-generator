@@ -572,14 +572,18 @@ function renderCustomers() {
 }
 function confirmLeave() { return !dirty || confirm("You have unsaved changes. Discard them?"); }
 
+let openSeq = 0;   // only the most recently clicked customer may change the form
 async function openCustomer(id, keepContract = false) {
   if (!keepContract && !confirmLeave()) return;
+  const my = ++openSeq;
+  // fetch everything first, then fill the form in one go, so two customers never get mixed
   const c = await api("/api/customers/" + id);
+  const last = !keepContract && c.contracts.length ? await api("/api/contracts/" + c.contracts[0].id) : null;
+  if (my !== openSeq) return;   // another customer was clicked meanwhile
   current = {id: c.id, contracts: c.contracts};
   fill(c.data, "customer");
   if (!keepContract) {
-    if (c.contracts.length) {
-      const last = await api("/api/contracts/" + c.contracts[0].id);
+    if (last) {
       fill(last.data, "contract");
       msg(`Contract fields pre-filled from the last contract (${esc(c.contracts[0].schedule_no || "untitled")}). Change what you need.`);
     } else { fill({}, "contract"); msg(""); }
@@ -687,7 +691,7 @@ async function renderFinance() {
 }
 
 /* ---------- actions ---------- */
-$("#newCust").onclick = () => { if (!confirmLeave()) return; current = {id: null, contracts: []}; fill({}); renderHeader(); renderCustomers(); setDirty(false); msg(""); showTab("form"); document.getElementById("f_hirer_name").focus(); };
+$("#newCust").onclick = () => { if (!confirmLeave()) return; openSeq++; current = {id: null, contracts: []}; fill({}); renderHeader(); renderCustomers(); setDirty(false); msg(""); showTab("form"); document.getElementById("f_hirer_name").focus(); };
 $("#search").oninput = renderCustomers;
 $("#saveCust").onclick = async () => {
   const d = readForm();
